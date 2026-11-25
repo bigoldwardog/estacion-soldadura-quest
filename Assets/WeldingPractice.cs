@@ -281,7 +281,7 @@ public sealed class WeldingPractice : MonoBehaviour
         AnimateArc(arcActive, contact, now);
         UpdateAfterimage(now);
         if (maskOn)
-            veil.color = new Color(.009f, .035f, .026f, .59f);
+            veil.color = new Color(.006f, .022f, .016f, .75f);
         else
         {
             float elapsed = now - flareStarted;
