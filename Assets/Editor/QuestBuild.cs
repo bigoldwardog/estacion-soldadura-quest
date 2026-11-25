@@ -1,0 +1,107 @@
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEditor.XR.Management;
+using UnityEditor.XR.Management.Metadata;
+using UnityEditor.XR.OpenXR.Features;
+using UnityEngine.XR.Management;
+using UnityEngine.XR.OpenXR;
+
+public static class QuestBuild
+{
+    private const string ScenePath = "Assets/Practica.unity";
+    private const string SettingsPath = "Assets/XRGeneralSettings.asset";
+
+    [InitializeOnLoadMethod]
+    private static void PrepareOnFirstOpen()
+    {
+        if (!Application.isBatchMode && !File.Exists(ScenePath))
+            EditorApplication.delayCall += Configure;
+    }
+
+    [MenuItem("Soldadura/Preparar proyecto Quest")]
+    public static void Configure()
+    {
+        const BuildTargetGroup group = BuildTargetGroup.Android;
+        var settings = AssetDatabase.LoadAssetAtPath<XRGeneralSettingsPerBuildTarget>(SettingsPath);
+        if (settings == null)
+        {
+            settings = ScriptableObject.CreateInstance<XRGeneralSettingsPerBuildTarget>();
+            AssetDatabase.CreateAsset(settings, SettingsPath);
+        }
+
+        EditorBuildSettings.AddConfigObject(XRGeneralSettings.k_SettingsKey, settings, true);
+        if (!settings.HasSettingsForBuildTarget(group))
+            settings.CreateDefaultSettingsForBuildTarget(group);
+        if (!settings.HasManagerSettingsForBuildTarget(group))
+            settings.CreateDefaultManagerSettingsForBuildTarget(group);
+        var general = settings.SettingsForBuildTarget(group);
+        general.InitManagerOnStart = true;
+        var manager = settings.ManagerSettingsForBuildTarget(group);
+        if (!XRPackageMetadataStore.AssignLoader(manager, typeof(OpenXRLoader).FullName, group))
+            throw new InvalidOperationException("No se pudo asignar OpenXR a Android.");
+
+        FeatureHelpers.RefreshFeatures(group);
+        EnableFeature(group, "com.unity.openxr.feature.metaquest");
+        EnableFeature(group, "com.unity.openxr.feature.input.oculustouch");
+        var openXR = OpenXRSettings.GetSettingsForBuildTargetGroup(group);
+        openXR.renderMode = OpenXRSettings.RenderMode.SinglePassInstanced;
+        EditorUtility.SetDirty(openXR);
+        EditorUtility.SetDirty(general);
+        EditorUtility.SetDirty(manager);
+        EditorUtility.SetDirty(settings);
+
+        PlayerSettings.productName = "Estación de soldadura VR";
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "cl.taller.soldaduravr");
+        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+        PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel32;
+        PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
+        PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+        PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3 });
+        PlayerSettings.colorSpace = ColorSpace.Linear;
+        QualitySettings.antiAliasing = 2;
+
+        var playerSettings = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0];
+        var serialized = new SerializedObject(playerSettings);
+        serialized.FindProperty("activeInputHandler").intValue = 1;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+
+        if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) == null)
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            new GameObject("Práctica de soldadura").AddComponent<WeldingPractice>();
+            EditorSceneManager.SaveScene(scene, ScenePath);
+        }
+        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+        AssetDatabase.SaveAssets();
+    }
+
+    private static void EnableFeature(BuildTargetGroup group, string featureId)
+    {
+        var feature = FeatureHelpers.GetFeatureWithIdForBuildTarget(group, featureId);
+        if (feature == null)
+            throw new InvalidOperationException("Falta la función OpenXR " + featureId);
+        feature.enabled = true;
+        EditorUtility.SetDirty(feature);
+    }
+
+    [MenuItem("Soldadura/Compilar APK")]
+    public static void Build()
+    {
+        Configure();
+        var path = Environment.GetEnvironmentVariable("SOLDADURA_APK");
+        if (string.IsNullOrEmpty(path))
+            path = "Builds/SoldaduraQuest.apk";
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
+        var result = BuildPipeline.BuildPlayer(new[] { ScenePath }, path, BuildTarget.Android, BuildOptions.None);
+        if (result.summary.result != BuildResult.Succeeded)
+            throw new BuildFailedException(result.summary.result.ToString());
+        Debug.Log("APK generado en " + Path.GetFullPath(path));
+    }
+}

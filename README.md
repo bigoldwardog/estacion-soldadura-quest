@@ -1,0 +1,30 @@
+# Estación de soldadura VR
+
+Primera práctica de seguridad en Unity 6000.3.29f1, para Meta Quest 2 y 3 con mandos Touch. El taller low poly se genera al iniciar la escena.
+
+## Controles en Quest
+
+- Acerca cualquiera de los mandos a la máscara y mantén presionado el botón lateral (grip). Llévala a tu cara hasta que se equipe. Para retirarla, acerca la mano libre a la cara y presiona el grip.
+- Acerca un mando a la antorcha y sujétala con el grip. Acerca la boquilla a la ranura de la placa y mantén el gatillo mientras la recorres.
+- Con la máscara puesta, el arco y las chispas indican el contacto. El cordón cambia de color y el panel muestra el avance. Al completarlo, el panel indica que terminaste.
+- Si activas el arco sin máscara, la vista se oscurece brevemente. Suelta el gatillo antes de reintentar. El cordón solo avanza con la máscara puesta.
+- Pulsa B o Y para repetir la práctica.
+
+## Abrir y compilar
+
+1. Agrega esta carpeta a Unity Hub y ábrela con Unity **6000.3.29f1**. La instalación requiere Android Build Support, Android SDK & NDK Tools y OpenJDK.
+2. Abre `Assets/Practica.unity`. Si la escena aún no existe, ejecuta **Soldadura → Preparar proyecto Quest** después de que Unity importe los paquetes.
+3. Para probar la mecánica en **Play** sin visor, pulsa **M** para equipar la máscara y **T** para tomar la antorcha. Mantén clic izquierdo mientras recorres la ranura con el cursor. **R** reinicia.
+4. Selecciona **Android** en Build Profiles y ejecuta **Soldadura → Compilar APK**. La salida predeterminada es `Builds/SoldaduraQuest.apk`.
+
+El APK se instala por USB con el modo desarrollador habilitado en el visor. Con ADB, usa `adb devices` y `adb install -r Builds/SoldaduraQuest.apk`. Abre la app desde **Orígenes desconocidos**. Si están conectados ambos visores, indica el número de serie con `adb -s SERIE install -r Builds/SoldaduraQuest.apk`.
+
+## Prueba presencial
+
+| Comprobación | Quest 2 | Quest 3 |
+| --- | --- | --- |
+| Arranque inmersivo, imagen en ambos ojos y seguimiento de cabeza y mandos | Pendiente | Pendiente |
+| Tomar la antorcha y disparar sobre la placa sin máscara. La visión se oscurece y el avance sigue en 0 %. | Pendiente | Pendiente |
+| Equipar la máscara y completar el cordón. Se ven las chispas y el marcador llega al 100 %. | Pendiente | Pendiente |
+| Reiniciar con B o Y y repetir el ejercicio. | Pendiente | Pendiente |
+
