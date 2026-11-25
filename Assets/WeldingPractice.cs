@@ -41,12 +41,14 @@ public sealed class WeldingPractice : MonoBehaviour
     private Transform rig, mask, torch, tip;
     private Camera view;
     private GameObject arc;
+    private Renderer arcRenderer;
+    private readonly Renderer[] sparkRenderers = new Renderer[8];
     private Material veil;
     private TextMesh status, progress;
     private Hand left, right, maskHand, torchHand;
     private InputAction headPosition, headRotation, headTracked;
-    private bool xr, maskOn, triggerWasDown, requireRelease, deskTorch, preferFloor = true;
-    private float blindUntil, arcStarted;
+    private bool xr, maskOn, requireRelease, deskTorch, preferFloor = true;
+    private float arcStarted;
     private int count, previousSegment = -1;
     private int lastDisplayedCount = -1;
     private bool lastDisplayedMask;
@@ -172,10 +174,12 @@ public sealed class WeldingPractice : MonoBehaviour
         PlaceTorchOnTable();
 
         arc = Cube("Arco", Vector3.zero, Vector3.one * .023f, new Color(1, .81f, .49f));
+        arcRenderer = arc.GetComponent<Renderer>();
         arc.SetActive(false);
         for (int i = 0; i < sparks.Length; i++)
         {
             sparks[i] = Cube("Chispa", Vector3.zero, new Vector3(.004f, .004f, .016f), Amber);
+            sparkRenderers[i] = sparks[i].GetComponent<Renderer>();
             sparks[i].SetActive(false);
         }
 
@@ -235,33 +239,18 @@ public sealed class WeldingPractice : MonoBehaviour
         Vector3 contact = ContactPoint();
         int segment = SegmentAt(contact);
         bool ready = segment >= 0 && count < SegmentCount;
-        float now = Time.unscaledTime;
-        if (trigger && ready && !maskOn && !requireRelease && now >= blindUntil)
-        {
-            blindUntil = now + 1.25f;
-            requireRelease = true;
-        }
-
-        bool blind = now < blindUntil;
-        bool active = trigger && ready && maskOn && !requireRelease && !blind;
-        if (active)
-        {
-            if (!arc.activeSelf || !triggerWasDown)
-                arcStarted = now;
+        bool arcActive = trigger && ready && !requireRelease;
+        bool welding = arcActive && maskOn;
+        if (welding)
             MarkWeld(segment);
-        }
         else
-        {
             previousSegment = -1;
-        }
 
-        AnimateArc(active, contact, now);
-        veil.color = blind ? new Color(.045f, .033f, .03f,
-            Mathf.Lerp(0, .96f, Mathf.Clamp01((blindUntil - now) / .45f))) :
-            maskOn ? new Color(.02f, .13f, .09f, active ? .32f : .15f) : Color.clear;
+        AnimateArc(arcActive, contact, Time.unscaledTime);
+        veil.color = maskOn ? new Color(.025f, .10f, .075f, .22f) : Color.clear;
 
-        if (blind)
-            status.text = "Deslumbramiento. Suelta el gatillo.";
+        if (arcActive && !maskOn)
+            status.text = "Arco sin protección. Ponte la máscara.";
         else if (requireRelease)
             status.text = "Suelta el gatillo para volver a empezar.";
         else if (count == SegmentCount)
@@ -270,13 +259,12 @@ public sealed class WeldingPractice : MonoBehaviour
             status.text = xr ? "Toma la máscara y acércala a tu cara." : "Pulsa M para ponerte la máscara.";
         else if (torchHand == null && !deskTorch)
             status.text = xr ? "Toma la antorcha con el grip." : "Pulsa T para tomar la antorcha.";
-        else if (active)
+        else if (welding)
             status.text = "Soldando. Recorre toda la ranura.";
         else
             status.text = ready ? "Mantén el gatillo y recorre la ranura." : "Acerca la boquilla a la ranura.";
-        status.color = blind || requireRelease ? Amber : Color.white;
+        status.color = (arcActive && !maskOn) || requireRelease ? Amber : Color.white;
         RefreshFeedback();
-        triggerWasDown = trigger;
     }
 
     private void ReadHand(Hand hand)
@@ -405,6 +393,8 @@ public sealed class WeldingPractice : MonoBehaviour
     {
         if (arc.activeSelf != active)
         {
+            if (active)
+                arcStarted = now;
             arc.SetActive(active);
             foreach (var spark in sparks)
                 spark.SetActive(active);
@@ -412,7 +402,11 @@ public sealed class WeldingPractice : MonoBehaviour
         if (!active)
             return;
         var origin = new Vector3(contact.x, PlateHeight + .011f, SeamZ);
-        arc.transform.SetPositionAndRotation(origin, Quaternion.Euler(18, now * 115, 38));
+        arc.transform.SetPositionAndRotation(origin, Quaternion.Euler(18, now * 72, 38));
+        arc.transform.localScale = Vector3.one * (maskOn ? .012f : .032f);
+        arcRenderer.sharedMaterial = maskOn ? Paint(new Color(.32f, .46f, .41f)) : Paint(new Color(.96f, .99f, 1f));
+        var sparkMaterial = maskOn ? Paint(new Color(.43f, .27f, .15f)) : Paint(new Color(1f, .79f, .39f));
+        var sparkScale = maskOn ? new Vector3(.0025f, .0025f, .011f) : new Vector3(.005f, .005f, .024f);
         for (int i = 0; i < sparks.Length; i++)
         {
             float t = Mathf.Repeat((now - arcStarted) * 3.3f + i * .127f, 1);
@@ -420,7 +414,8 @@ public sealed class WeldingPractice : MonoBehaviour
             Vector3 direction = new(Mathf.Cos(angle), 0, Mathf.Sin(angle));
             sparks[i].transform.position = origin + direction * (.135f * t) + Vector3.up * (.24f * t * (1 - t));
             sparks[i].transform.rotation = Quaternion.LookRotation(direction + Vector3.up * (1 - 2 * t));
-            sparks[i].transform.localScale = new Vector3(.004f, .004f, .019f) * (1 - .8f * t);
+            sparkRenderers[i].sharedMaterial = sparkMaterial;
+            sparks[i].transform.localScale = sparkScale * (1 - .8f * t);
         }
     }
 
@@ -437,7 +432,6 @@ public sealed class WeldingPractice : MonoBehaviour
     {
         count = 0;
         previousSegment = -1;
-        blindUntil = 0;
         requireRelease = true;
         for (int i = 0; i < SegmentCount; i++)
         {
