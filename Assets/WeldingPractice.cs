@@ -265,7 +265,7 @@ public sealed class WeldingPractice : MonoBehaviour
         float now = Time.unscaledTime;
         if (maskOn)
             flareStarted = float.NegativeInfinity;
-        else if (arcActive && !flareUsedThisPress && now - flareStarted >= 1.25f)
+        else if (arcActive && !flareUsedThisPress && now - flareStarted >= 1.75f)
         {
             flareStarted = now;
             flareUsedThisPress = true;
@@ -277,9 +277,11 @@ public sealed class WeldingPractice : MonoBehaviour
         else
         {
             float elapsed = now - flareStarted;
-            float rise = Mathf.SmoothStep(0, 1, Mathf.Clamp01(elapsed / .14f));
-            float fade = 1 - Mathf.SmoothStep(0, 1, Mathf.Clamp01((elapsed - .14f) / .48f));
-            veil.color = new Color(.89f, .96f, 1f, .29f * rise * fade);
+            const float riseTime = .20f;
+            const float recoveryTime = .65f;
+            float rise = Mathf.SmoothStep(0, 1, Mathf.Clamp01(elapsed / riseTime));
+            float fade = 1 - Mathf.SmoothStep(0, 1, Mathf.Clamp01((elapsed - riseTime) / recoveryTime));
+            veil.color = new Color(.95f, .98f, 1f, .35f * rise * fade);
         }
 
         if (arcActive && !maskOn)
