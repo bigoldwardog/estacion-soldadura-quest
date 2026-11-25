@@ -40,8 +40,8 @@ Shader "Taller/Halo"
             fixed4 frag(Varying i) : SV_Target
             {
                 float radius = length(i.uv - .5) * 2;
-                float opacity = .60 * (1 - smoothstep(.04, .88, radius));
-                return fixed4(.78, .93, 1, opacity);
+                float opacity = .72 * (1 - smoothstep(.12, .88, radius));
+                return fixed4(.87, .96, 1, opacity);
             }
             ENDCG
         }

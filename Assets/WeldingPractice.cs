@@ -258,7 +258,7 @@ public sealed class WeldingPractice : MonoBehaviour
             previousSegment = -1;
 
         AnimateArc(arcActive, contact, Time.unscaledTime);
-        veil.color = maskOn ? new Color(.025f, .10f, .075f, .22f) : Color.clear;
+        veil.color = maskOn ? new Color(.013f, .055f, .038f, .43f) : Color.clear;
 
         if (arcActive && !maskOn)
             status.text = "Arco sin protección. Ponte la máscara.";
@@ -423,7 +423,7 @@ public sealed class WeldingPractice : MonoBehaviour
             {
                 Vector3 normal = towardViewer.normalized;
                 arcHalo.transform.SetPositionAndRotation(origin + normal * .023f, Quaternion.LookRotation(normal));
-                arcHalo.transform.localScale = Vector3.one * .17f;
+                arcHalo.transform.localScale = Vector3.one * .24f;
             }
         }
         arcRenderer.sharedMaterial = maskOn ? Paint(new Color(.32f, .46f, .41f)) : Paint(new Color(.96f, .99f, 1f));
