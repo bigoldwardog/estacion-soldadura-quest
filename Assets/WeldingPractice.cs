@@ -50,6 +50,8 @@ public sealed class WeldingPractice : MonoBehaviour
     private InputAction headPosition, headRotation, headTracked;
     private bool xr, maskOn, requireRelease, deskTorch, preferFloor = true;
     private float arcStarted;
+    private float flareStarted = float.NegativeInfinity;
+    private bool flareUsedThisPress;
     private int count, previousSegment = -1;
     private int lastDisplayedCount = -1;
     private bool lastDisplayedMask;
@@ -245,7 +247,10 @@ public sealed class WeldingPractice : MonoBehaviour
         bool trigger = xr ? torchHand != null && torchHand.Trigger.ReadValue<float>() > .6f :
             deskTorch && Mouse.current?.leftButton.isPressed == true;
         if (!trigger)
+        {
             requireRelease = false;
+            flareUsedThisPress = false;
+        }
 
         Vector3 contact = ContactPoint();
         int segment = SegmentAt(contact);
@@ -257,8 +262,25 @@ public sealed class WeldingPractice : MonoBehaviour
         else
             previousSegment = -1;
 
-        AnimateArc(arcActive, contact, Time.unscaledTime);
-        veil.color = maskOn ? new Color(.013f, .055f, .038f, .43f) : Color.clear;
+        float now = Time.unscaledTime;
+        if (maskOn)
+            flareStarted = float.NegativeInfinity;
+        else if (arcActive && !flareUsedThisPress && now - flareStarted >= 1.25f)
+        {
+            flareStarted = now;
+            flareUsedThisPress = true;
+        }
+
+        AnimateArc(arcActive, contact, now);
+        if (maskOn)
+            veil.color = new Color(.009f, .035f, .026f, .59f);
+        else
+        {
+            float elapsed = now - flareStarted;
+            float rise = Mathf.SmoothStep(0, 1, Mathf.Clamp01(elapsed / .14f));
+            float fade = 1 - Mathf.SmoothStep(0, 1, Mathf.Clamp01((elapsed - .14f) / .48f));
+            veil.color = new Color(.89f, .96f, 1f, .29f * rise * fade);
+        }
 
         if (arcActive && !maskOn)
             status.text = "Arco sin protección. Ponte la máscara.";
