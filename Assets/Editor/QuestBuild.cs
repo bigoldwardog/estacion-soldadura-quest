@@ -20,7 +20,7 @@ public static class QuestBuild
     [InitializeOnLoadMethod]
     private static void PrepareOnFirstOpen()
     {
-        if (!Application.isBatchMode && !File.Exists(ScenePath))
+        if (!Application.isBatchMode && !File.Exists(SettingsPath))
             EditorApplication.delayCall += Configure;
     }
 
@@ -66,11 +66,6 @@ public static class QuestBuild
         PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3 });
         PlayerSettings.colorSpace = ColorSpace.Linear;
         QualitySettings.antiAliasing = 2;
-
-        var playerSettings = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0];
-        var serialized = new SerializedObject(playerSettings);
-        serialized.FindProperty("activeInputHandler").intValue = 1;
-        serialized.ApplyModifiedPropertiesWithoutUndo();
 
         if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) == null)
         {

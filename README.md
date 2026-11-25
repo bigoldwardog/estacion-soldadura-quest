@@ -27,4 +27,3 @@ El APK se instala por USB con el modo desarrollador habilitado en el visor. Con 
 | Tomar la antorcha y disparar sobre la placa sin máscara. La visión se oscurece y el avance sigue en 0 %. | Pendiente | Pendiente |
 | Equipar la máscara y completar el cordón. Se ven las chispas y el marcador llega al 100 %. | Pendiente | Pendiente |
 | Reiniciar con B o Y y repetir el ejercicio. | Pendiente | Pendiente |
-
