@@ -14,7 +14,7 @@ Primera práctica de seguridad en Unity 6000.3.29f1, para Meta Quest 2 y 3 con m
 
 1. Agrega esta carpeta a Unity Hub y ábrela con Unity **6000.3.29f1**. La instalación requiere Android Build Support, Android SDK & NDK Tools y OpenJDK.
 2. Abre `Assets/Practica.unity`. Si la escena aún no existe, ejecuta **Soldadura → Preparar proyecto Quest** después de que Unity importe los paquetes.
-3. Para probar la mecánica en **Play** sin visor, pulsa **M** para equipar la máscara y **T** para tomar la antorcha. Mantén clic izquierdo mientras recorres la ranura con el cursor. **R** reinicia.
+3. Elige **Soldadura → Abrir y probar práctica**. Unity abrirá la escena en modo Play y generará el taller. En la pestaña Game, pulsa **M** para equipar la máscara y **T** para tomar la antorcha. Mantén clic izquierdo mientras recorres la ranura con el cursor. **R** reinicia.
 4. Selecciona **Android** en Build Profiles y ejecuta **Soldadura → Compilar APK**. La salida predeterminada es `Builds/SoldaduraQuest.apk`.
 
 El APK se instala por USB con el modo desarrollador habilitado en el visor. Con ADB, usa `adb devices` y `adb install -r Builds/SoldaduraQuest.apk`. Abre la app desde **Orígenes desconocidos**. Si están conectados ambos visores, indica el número de serie con `adb -s SERIE install -r Builds/SoldaduraQuest.apk`.

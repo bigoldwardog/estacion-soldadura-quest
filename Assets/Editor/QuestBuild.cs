@@ -24,6 +24,18 @@ public static class QuestBuild
             EditorApplication.delayCall += Configure;
     }
 
+    [MenuItem("Soldadura/Abrir y probar práctica")]
+    private static void OpenAndPlay()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode)
+            return;
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            return;
+
+        EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        EditorApplication.EnterPlaymode();
+    }
+
     [MenuItem("Soldadura/Preparar proyecto Quest")]
     public static void Configure()
     {
