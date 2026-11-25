@@ -40,8 +40,8 @@ public sealed class WeldingPractice : MonoBehaviour
     private Shader colorShader;
     private Transform rig, mask, torch, tip;
     private Camera view;
-    private GameObject arc, arcHalo;
-    private Material arcHaloMaterial;
+    private GameObject arc, arcHalo, afterimage;
+    private Material arcHaloMaterial, afterimageMaterial;
     private Renderer arcRenderer;
     private readonly Renderer[] sparkRenderers = new Renderer[8];
     private Material veil;
@@ -52,6 +52,7 @@ public sealed class WeldingPractice : MonoBehaviour
     private float arcStarted;
     private float flareStarted = float.NegativeInfinity;
     private bool flareUsedThisPress;
+    private Vector3 flareOrigin;
     private int count, previousSegment = -1;
     private int lastDisplayedCount = -1;
     private bool lastDisplayedMask;
@@ -188,6 +189,10 @@ public sealed class WeldingPractice : MonoBehaviour
         haloRenderer.shadowCastingMode = ShadowCastingMode.Off;
         haloRenderer.receiveShadows = false;
         arcHalo.SetActive(false);
+        afterimage = Instantiate(arcHalo, transform);
+        afterimage.name = "Posimagen del arco";
+        afterimageMaterial = new Material(arcHaloMaterial);
+        afterimage.GetComponent<Renderer>().sharedMaterial = afterimageMaterial;
         arc.SetActive(false);
         for (int i = 0; i < sparks.Length; i++)
         {
@@ -268,10 +273,12 @@ public sealed class WeldingPractice : MonoBehaviour
         else if (arcActive && !flareUsedThisPress && now - flareStarted >= 1.75f)
         {
             flareStarted = now;
+            flareOrigin = ArcOrigin(contact);
             flareUsedThisPress = true;
         }
 
         AnimateArc(arcActive, contact, now);
+        UpdateAfterimage(now);
         if (maskOn)
             veil.color = new Color(.009f, .035f, .026f, .59f);
         else
@@ -437,19 +444,11 @@ public sealed class WeldingPractice : MonoBehaviour
         arcHalo.SetActive(active && !maskOn);
         if (!active)
             return;
-        var origin = new Vector3(contact.x, PlateHeight + .011f, SeamZ);
+        Vector3 origin = ArcOrigin(contact);
         arc.transform.SetPositionAndRotation(origin, Quaternion.Euler(18, now * 72, 38));
         arc.transform.localScale = Vector3.one * (maskOn ? .012f : .038f);
         if (!maskOn)
-        {
-            Vector3 towardViewer = view.transform.position - origin;
-            if (towardViewer.sqrMagnitude > .001f)
-            {
-                Vector3 normal = towardViewer.normalized;
-                arcHalo.transform.SetPositionAndRotation(origin + normal * .023f, Quaternion.LookRotation(normal));
-                arcHalo.transform.localScale = Vector3.one * .24f;
-            }
-        }
+            PositionGlow(arcHalo.transform, origin, .24f);
         arcRenderer.sharedMaterial = maskOn ? Paint(new Color(.32f, .46f, .41f)) : Paint(new Color(.96f, .99f, 1f));
         var sparkMaterial = maskOn ? Paint(new Color(.43f, .27f, .15f)) : Paint(new Color(1f, .79f, .39f));
         var sparkScale = maskOn ? new Vector3(.0025f, .0025f, .011f) : new Vector3(.005f, .005f, .024f);
@@ -463,6 +462,36 @@ public sealed class WeldingPractice : MonoBehaviour
             sparkRenderers[i].sharedMaterial = sparkMaterial;
             sparks[i].transform.localScale = sparkScale * (1 - .8f * t);
         }
+    }
+
+    private static Vector3 ArcOrigin(Vector3 contact)
+    {
+        return new Vector3(contact.x, PlateHeight + .011f, SeamZ);
+    }
+
+    private void UpdateAfterimage(float now)
+    {
+        float elapsed = now - flareStarted;
+        bool visible = !maskOn && elapsed >= .20f && elapsed < 1.05f;
+        afterimage.SetActive(visible);
+        if (!visible)
+            return;
+
+        float phase = (elapsed - .20f) / .85f;
+        float opacity = .28f * Mathf.SmoothStep(0, 1, Mathf.Clamp01(phase * 5)) * (1 - phase);
+        afterimageMaterial.SetColor("_Tint", new Color(.44f, .65f, .87f, opacity));
+        PositionGlow(afterimage.transform, flareOrigin, .14f);
+    }
+
+    private void PositionGlow(Transform glow, Vector3 origin, float size)
+    {
+        Vector3 towardViewer = view.transform.position - origin;
+        if (towardViewer.sqrMagnitude <= .001f)
+            return;
+
+        Vector3 normal = towardViewer.normalized;
+        glow.SetPositionAndRotation(origin + normal * .023f, Quaternion.LookRotation(normal));
+        glow.localScale = Vector3.one * size;
     }
 
     private void RefreshFeedback()
@@ -539,5 +568,7 @@ public sealed class WeldingPractice : MonoBehaviour
             Destroy(veil);
         if (arcHaloMaterial != null)
             Destroy(arcHaloMaterial);
+        if (afterimageMaterial != null)
+            Destroy(afterimageMaterial);
     }
 }

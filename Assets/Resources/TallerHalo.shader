@@ -1,5 +1,6 @@
 Shader "Taller/Halo"
 {
+    Properties { _Tint ("Tint", Color) = (.87,.96,1,.72) }
     SubShader
     {
         Tags { "Queue"="Transparent" "RenderType"="Transparent" }
@@ -37,11 +38,13 @@ Shader "Taller/Halo"
                 return o;
             }
 
+            fixed4 _Tint;
+
             fixed4 frag(Varying i) : SV_Target
             {
                 float radius = length(i.uv - .5) * 2;
-                float opacity = .72 * (1 - smoothstep(.12, .88, radius));
-                return fixed4(.87, .96, 1, opacity);
+                float opacity = _Tint.a * (1 - smoothstep(.25, .88, radius));
+                return fixed4(_Tint.rgb, opacity);
             }
             ENDCG
         }
