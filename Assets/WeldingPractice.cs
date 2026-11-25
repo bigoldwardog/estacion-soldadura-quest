@@ -191,6 +191,7 @@ public sealed class WeldingPractice : MonoBehaviour
         arcHalo.SetActive(false);
         afterimage = Instantiate(arcHalo, transform);
         afterimage.name = "Posimagen del arco";
+        Destroy(afterimage.GetComponent<Collider>());
         afterimageMaterial = new Material(arcHaloMaterial);
         afterimage.GetComponent<Renderer>().sharedMaterial = afterimageMaterial;
         arc.SetActive(false);
