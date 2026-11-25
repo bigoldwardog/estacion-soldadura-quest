@@ -40,7 +40,8 @@ public sealed class WeldingPractice : MonoBehaviour
     private Shader colorShader;
     private Transform rig, mask, torch, tip;
     private Camera view;
-    private GameObject arc;
+    private GameObject arc, arcHalo;
+    private Material arcHaloMaterial;
     private Renderer arcRenderer;
     private readonly Renderer[] sparkRenderers = new Renderer[8];
     private Material veil;
@@ -175,6 +176,16 @@ public sealed class WeldingPractice : MonoBehaviour
 
         arc = Cube("Arco", Vector3.zero, Vector3.one * .023f, new Color(1, .81f, .49f));
         arcRenderer = arc.GetComponent<Renderer>();
+        arcHalo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        arcHalo.name = "Halo del arco";
+        arcHalo.transform.SetParent(transform, false);
+        Destroy(arcHalo.GetComponent<Collider>());
+        arcHaloMaterial = new Material(Resources.Load<Shader>("TallerHalo"));
+        var haloRenderer = arcHalo.GetComponent<Renderer>();
+        haloRenderer.sharedMaterial = arcHaloMaterial;
+        haloRenderer.shadowCastingMode = ShadowCastingMode.Off;
+        haloRenderer.receiveShadows = false;
+        arcHalo.SetActive(false);
         arc.SetActive(false);
         for (int i = 0; i < sparks.Length; i++)
         {
@@ -399,11 +410,22 @@ public sealed class WeldingPractice : MonoBehaviour
             foreach (var spark in sparks)
                 spark.SetActive(active);
         }
+        arcHalo.SetActive(active && !maskOn);
         if (!active)
             return;
         var origin = new Vector3(contact.x, PlateHeight + .011f, SeamZ);
         arc.transform.SetPositionAndRotation(origin, Quaternion.Euler(18, now * 72, 38));
-        arc.transform.localScale = Vector3.one * (maskOn ? .012f : .032f);
+        arc.transform.localScale = Vector3.one * (maskOn ? .012f : .038f);
+        if (!maskOn)
+        {
+            Vector3 towardViewer = view.transform.position - origin;
+            if (towardViewer.sqrMagnitude > .001f)
+            {
+                Vector3 normal = towardViewer.normalized;
+                arcHalo.transform.SetPositionAndRotation(origin + normal * .023f, Quaternion.LookRotation(normal));
+                arcHalo.transform.localScale = Vector3.one * .17f;
+            }
+        }
         arcRenderer.sharedMaterial = maskOn ? Paint(new Color(.32f, .46f, .41f)) : Paint(new Color(.96f, .99f, 1f));
         var sparkMaterial = maskOn ? Paint(new Color(.43f, .27f, .15f)) : Paint(new Color(1f, .79f, .39f));
         var sparkScale = maskOn ? new Vector3(.0025f, .0025f, .011f) : new Vector3(.005f, .005f, .024f);
@@ -491,5 +513,7 @@ public sealed class WeldingPractice : MonoBehaviour
             Destroy(material);
         if (veil != null)
             Destroy(veil);
+        if (arcHaloMaterial != null)
+            Destroy(arcHaloMaterial);
     }
 }
