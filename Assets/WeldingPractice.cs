@@ -5,12 +5,8 @@ using UnityEngine.XR;
 using UnityEngine.XR.Management;
 using UnityEngine.Rendering;
 
-public sealed class WeldingPractice : MonoBehaviour
+public sealed partial class WeldingPractice : MonoBehaviour
 {
-    private const int SegmentCount = 32;
-    private const float SeamLength = 0.46f;
-    private const float PlateHeight = 1.006f;
-    private const float SeamZ = 0.68f;
     private static readonly Vector3 MaskRest = new(-0.36f, 1.105f, 0.68f);
     private static readonly Vector3 TorchRest = new(0.36f, 1.04f, 0.64f);
     private static readonly Color Mint = new(0.42f, 0.94f, 0.72f);
@@ -21,6 +17,10 @@ public sealed class WeldingPractice : MonoBehaviour
         public GameObject Object;
         public InputAction Position, Rotation, Tracked, Grip, Trigger, Reset;
         public bool GripWasDown, ResetWasDown;
+        public Plate HeldPlate;
+        public Vector3 GripOffset, LastPosition, ThrowVelocity;
+        public Quaternion GripRotation;
+        public bool HadTracking;
 
         public bool UpdatePose()
         {
@@ -34,8 +34,6 @@ public sealed class WeldingPractice : MonoBehaviour
 
     private readonly List<InputAction> actions = new();
     private readonly Dictionary<Color, Material> materials = new();
-    private readonly Renderer[] seam = new Renderer[SegmentCount];
-    private readonly bool[] welded = new bool[SegmentCount];
     private readonly GameObject[] sparks = new GameObject[8];
     private Shader colorShader;
     private Transform rig, mask, torch, tip;
@@ -53,7 +51,8 @@ public sealed class WeldingPractice : MonoBehaviour
     private float flareStarted = float.NegativeInfinity;
     private bool flareUsedThisPress;
     private Vector3 flareOrigin;
-    private int count, previousSegment = -1;
+    private int previousSegment = -1;
+    private Plate displayedPlate, previousPlate, lastDisplayedPlate;
     private int lastDisplayedCount = -1;
     private bool lastDisplayedMask;
 
@@ -140,10 +139,10 @@ public sealed class WeldingPractice : MonoBehaviour
         Color frame = new(.20f, .26f, .28f);
         Color steel = new(.51f, .59f, .62f);
         Color charcoal = new(.11f, .13f, .14f);
-        Cube("Piso", new Vector3(0, -.065f, .75f), new Vector3(11, .12f, 11), navy);
-        Cube("Pared", new Vector3(0, 1.6f, 2.45f), new Vector3(8, 3.2f, .12f), new Color(.16f, .24f, .28f));
+        Cube("Piso", new Vector3(0, -.065f, .75f), new Vector3(11, .12f, 11), navy, solid: true);
+        Cube("Pared", new Vector3(0, 1.6f, 2.45f), new Vector3(8, 3.2f, .12f), new Color(.16f, .24f, .28f), solid: true);
         Cube("Zócalo", new Vector3(0, .18f, 2.37f), new Vector3(8, .36f, .06f), frame);
-        Cube("Mesa", new Vector3(0, .93f, .76f), new Vector3(1.48f, .10f, .78f), frame);
+        Cube("Mesa", new Vector3(0, .93f, .76f), new Vector3(1.48f, .10f, .78f), frame, solid: true);
         foreach (float x in new[] { -.64f, .64f })
         {
             foreach (float z in new[] { .44f, 1.08f })
@@ -154,15 +153,7 @@ public sealed class WeldingPractice : MonoBehaviour
             Cube("Borde de seguridad", new Vector3(-.66f + i * .12f, .943f, .366f),
                 new Vector3(.077f, .033f, .007f), i % 2 == 0 ? Amber : charcoal);
 
-        Cube("Placa de acero", new Vector3(0, .994f, SeamZ), new Vector3(.56f, .024f, .29f), steel);
-        Cube("Ranura de práctica", new Vector3(0, PlateHeight + .001f, SeamZ),
-            new Vector3(SeamLength, .002f, .008f), charcoal);
-        for (int i = 0; i < SegmentCount; i++)
-        {
-            float x = ((i + .5f) / SegmentCount - .5f) * SeamLength;
-            seam[i] = Cube("Cordón", new Vector3(x, PlateHeight + .003f, SeamZ),
-                new Vector3(.013f, .005f, .005f), new Color(.32f, .68f, .65f)).GetComponent<Renderer>();
-        }
+        BuildPlates(steel, charcoal, frame);
 
         mask = new GameObject("Máscara").transform;
         Cube("Carcasa", Vector3.zero, new Vector3(.158f, .174f, .085f), Amber, mask);
@@ -207,8 +198,8 @@ public sealed class WeldingPractice : MonoBehaviour
         Label("PRÁCTICA DE SOLDADURA", new Vector3(0, 1.52f, 1.166f), .040f, Mint);
         status = Label("", new Vector3(0, 1.435f, 1.166f), .032f, Color.white);
         progress = Label("", new Vector3(0, 1.352f, 1.166f), .025f, Mint);
-        Label(xr ? "Grip para tomar  ·  Gatillo para soldar  ·  B/Y reinicia" :
-            "M máscara  ·  T antorcha  ·  Clic sobre la ranura  ·  R reinicia",
+        Label(xr ? "Grip toma placa  ·  Gatillo suelda  ·  B/Y reinicia" :
+            "1–4 placas  ·  M máscara  ·  T antorcha  ·  Clic suelda  ·  R reinicia",
             new Vector3(0, 1.25f, 1.166f), .026f, new Color(.76f, .85f, .86f));
     }
 
@@ -248,8 +239,10 @@ public sealed class WeldingPractice : MonoBehaviour
             }
             if (keyboard?.rKey.wasPressedThisFrame == true)
                 ResetPractice();
+            SelectDesktopPlate(keyboard);
         }
 
+        RecoverLostPlates();
         bool trigger = xr ? torchHand != null && torchHand.Trigger.ReadValue<float>() > .6f :
             deskTorch && Mouse.current?.leftButton.isPressed == true;
         if (!trigger)
@@ -258,27 +251,30 @@ public sealed class WeldingPractice : MonoBehaviour
             flareUsedThisPress = false;
         }
 
-        Vector3 contact = ContactPoint();
-        int segment = SegmentAt(contact);
-        bool ready = segment >= 0 && count < SegmentCount;
+        Plate target = FindContact(ContactPoint(), out int segment, out Vector3 origin);
+        if (target != null)
+            displayedPlate = target;
+        bool ready = target != null && target.Count < target.Seam.Length;
         bool arcActive = trigger && ready && !requireRelease;
         bool welding = arcActive && maskOn;
         if (welding)
-            MarkWeld(segment);
+            MarkWeld(target, segment);
         else
+        {
+            previousPlate = null;
             previousSegment = -1;
-
+        }
         float now = Time.unscaledTime;
         if (maskOn)
             flareStarted = float.NegativeInfinity;
         else if (arcActive && !flareUsedThisPress && now - flareStarted >= 1.75f)
         {
             flareStarted = now;
-            flareOrigin = ArcOrigin(contact);
+            flareOrigin = origin;
             flareUsedThisPress = true;
         }
 
-        AnimateArc(arcActive, contact, now);
+        AnimateArc(arcActive, origin, now);
         UpdateAfterimage(now);
         if (maskOn)
             veil.color = new Color(.006f, .022f, .016f, .75f);
@@ -296,7 +292,7 @@ public sealed class WeldingPractice : MonoBehaviour
             status.text = "Arco sin protección. Ponte la máscara.";
         else if (requireRelease)
             status.text = "Suelta el gatillo para volver a empezar.";
-        else if (count == SegmentCount)
+        else if (target != null && !ready)
             status.text = "Cordón completo. Práctica terminada.";
         else if (!maskOn)
             status.text = xr ? "Toma la máscara y acércala a tu cara." : "Pulsa M para ponerte la máscara.";
@@ -305,7 +301,7 @@ public sealed class WeldingPractice : MonoBehaviour
         else if (welding)
             status.text = "Soldando. Recorre toda la ranura.";
         else
-            status.text = ready ? "Mantén el gatillo y recorre la ranura." : "Acerca la boquilla a la ranura.";
+            status.text = ready ? "Mantén el gatillo y recorre la ranura." : "Deja una placa sobre la mesa y acerca la boquilla.";
         status.color = (arcActive && !maskOn) || requireRelease ? Amber : Color.white;
         RefreshFeedback();
     }
@@ -318,6 +314,8 @@ public sealed class WeldingPractice : MonoBehaviour
                 ReturnMask();
             if (torchHand == hand)
                 PlaceTorchOnTable();
+            ReleasePlate(hand, Vector3.zero);
+            hand.HadTracking = false;
             hand.GripWasDown = false;
             return;
         }
@@ -328,7 +326,8 @@ public sealed class WeldingPractice : MonoBehaviour
         hand.ResetWasDown = reset;
         bool grip = hand.Grip.ReadValue<float>() > .55f;
         Transform controller = hand.Object.transform;
-        if (grip && !hand.GripWasDown)
+        UpdateThrowVelocity(hand, controller.position);
+        if (grip && !hand.GripWasDown && hand.HeldPlate == null)
         {
             if (!maskOn && maskHand == null && torchHand != hand &&
                 Vector3.Distance(controller.position, mask.position) < .19f)
@@ -339,6 +338,8 @@ public sealed class WeldingPractice : MonoBehaviour
             else if (maskOn && torchHand != hand &&
                 Vector3.Distance(controller.position, view.transform.position + view.transform.forward * .15f) < .20f)
                 EquipMask(false);
+            else
+                TryGrabPlate(hand, controller);
         }
 
         if (maskHand == hand)
@@ -357,6 +358,7 @@ public sealed class WeldingPractice : MonoBehaviour
             else
                 PlaceTorchOnTable();
         }
+        UpdateHeldPlate(hand, controller, grip);
         hand.GripWasDown = grip;
     }
 
@@ -393,7 +395,7 @@ public sealed class WeldingPractice : MonoBehaviour
         if (!xr && deskTorch && Mouse.current != null)
         {
             Ray ray = view.ScreenPointToRay(Mouse.current.position.ReadValue());
-            var plane = new Plane(Vector3.up, Vector3.up * PlateHeight);
+            var plane = new Plane(Vector3.up, Vector3.up * (TableHeight + PlateThickness));
             if (plane.Raycast(ray, out float distance))
             {
                 Vector3 point = ray.GetPoint(distance);
@@ -405,34 +407,7 @@ public sealed class WeldingPractice : MonoBehaviour
         return Vector3.positiveInfinity;
     }
 
-    private static int SegmentAt(Vector3 point)
-    {
-        if (Mathf.Abs(point.x) > SeamLength * .5f + .012f ||
-            Mathf.Abs(point.z - SeamZ) > .029f || Mathf.Abs(point.y - PlateHeight) > .047f)
-            return -1;
-        return Mathf.Clamp(Mathf.FloorToInt((point.x / SeamLength + .5f) * SegmentCount), 0, SegmentCount - 1);
-    }
-
-    private void MarkWeld(int segment)
-    {
-        int start = previousSegment >= 0 && Mathf.Abs(previousSegment - segment) <= 3
-            ? Mathf.Min(previousSegment, segment) : segment;
-        int end = Mathf.Max(start, segment);
-        if (previousSegment > segment && previousSegment - segment <= 3)
-            end = previousSegment;
-        for (int i = start; i <= end; i++)
-        {
-            if (welded[i])
-                continue;
-            welded[i] = true;
-            seam[i].sharedMaterial = Paint(new Color(.94f, .60f, .28f));
-            seam[i].transform.localScale = new Vector3(.014f, .008f, .010f);
-            count++;
-        }
-        previousSegment = segment;
-    }
-
-    private void AnimateArc(bool active, Vector3 contact, float now)
+    private void AnimateArc(bool active, Vector3 origin, float now)
     {
         if (arc.activeSelf != active)
         {
@@ -445,7 +420,6 @@ public sealed class WeldingPractice : MonoBehaviour
         arcHalo.SetActive(active && !maskOn);
         if (!active)
             return;
-        Vector3 origin = ArcOrigin(contact);
         arc.transform.SetPositionAndRotation(origin, Quaternion.Euler(18, now * 72, 38));
         arc.transform.localScale = Vector3.one * (maskOn ? .012f : .038f);
         if (!maskOn)
@@ -463,11 +437,6 @@ public sealed class WeldingPractice : MonoBehaviour
             sparkRenderers[i].sharedMaterial = sparkMaterial;
             sparks[i].transform.localScale = sparkScale * (1 - .8f * t);
         }
-    }
-
-    private static Vector3 ArcOrigin(Vector3 contact)
-    {
-        return new Vector3(contact.x, PlateHeight + .011f, SeamZ);
     }
 
     private void UpdateAfterimage(float now)
@@ -497,34 +466,25 @@ public sealed class WeldingPractice : MonoBehaviour
 
     private void RefreshFeedback()
     {
-        if (lastDisplayedCount == count && lastDisplayedMask == maskOn)
+        Plate plate = displayedPlate;
+        int count = plate.Count;
+        if (lastDisplayedPlate == plate && lastDisplayedCount == count && lastDisplayedMask == maskOn)
             return;
+        lastDisplayedPlate = plate;
         lastDisplayedCount = count;
         lastDisplayedMask = maskOn;
-        progress.text = (maskOn ? "Máscara puesta" : "Máscara fuera") + "   /   Cordón " + Mathf.RoundToInt(count * 100f / SegmentCount) + "%";
+        int percent = Mathf.RoundToInt(count * 100f / plate.Seam.Length);
+        progress.text = plate.Name + "  ·  " + percent + "%  /  " + (maskOn ? "Máscara puesta" : "Máscara fuera");
     }
-
-    private void ResetPractice()
-    {
-        count = 0;
-        previousSegment = -1;
-        requireRelease = true;
-        for (int i = 0; i < SegmentCount; i++)
-        {
-            welded[i] = false;
-            seam[i].sharedMaterial = Paint(new Color(.32f, .68f, .65f));
-            seam[i].transform.localScale = new Vector3(.013f, .005f, .005f);
-        }
-    }
-
-    private GameObject Cube(string name, Vector3 position, Vector3 scale, Color color, Transform parent = null)
+    private GameObject Cube(string name, Vector3 position, Vector3 scale, Color color, Transform parent = null, bool solid = false)
     {
         var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
         cube.name = name;
         cube.transform.SetParent(parent == null ? transform : parent, false);
         cube.transform.localPosition = position;
         cube.transform.localScale = scale;
-        Destroy(cube.GetComponent<Collider>());
+        if (!solid)
+            Destroy(cube.GetComponent<Collider>());
         var renderer = cube.GetComponent<Renderer>();
         renderer.sharedMaterial = Paint(color);
         renderer.shadowCastingMode = ShadowCastingMode.Off;
