@@ -197,14 +197,14 @@ public sealed partial class WeldingPractice : MonoBehaviour
             sparks[i].SetActive(false);
         }
 
-        Cube("Panel", new Vector3(0, 1.48f, 1.19f), new Vector3(1.32f, .60f, .035f), charcoal);
-        Cube("Borde del panel", new Vector3(0, 1.765f, 1.168f), new Vector3(1.25f, .008f, .008f), Mint);
-        Label("PRÁCTICA DE SOLDADURA", new Vector3(0, 1.71f, 1.166f), .040f, Mint);
-        status = Label("", new Vector3(0, 1.625f, 1.166f), .032f, Color.white);
-        progress = Label("", new Vector3(0, 1.55f, 1.166f), .025f, Mint);
-        Label(xr ? "Grip toma placa  ·  Gatillo suelda  ·  B/Y reinicia" :
-            "1–4 placas  ·  M máscara  ·  T antorcha  ·  Clic suelda  ·  R reinicia",
-            new Vector3(0, 1.25f, 1.166f), .026f, new Color(.76f, .85f, .86f));
+        Cube("Panel", new Vector3(0,1.48f,1.19f), new Vector3(1.24f,.62f,.035f),new Color(.035f,.073f,.103f));
+        Cube("Cabecera",new Vector3(0,1.731f,1.168f),new Vector3(1.23f,.105f,.005f),new Color(.056f,.17f,.20f));
+        Cube("Separador",new Vector3(0,1.675f,1.164f),new Vector3(1.23f,.005f,.004f),Mint);
+        Label("SOLDADURA",new Vector3(0,1.73f,1.153f),.042f,Mint);
+        status = Label("",new Vector3(0,1.607f,1.153f),.052f,Color.white);
+        progress = Label("",new Vector3(0,1.515f,1.153f),.038f,Mint);
+        Label(xr ? "A   Centrar      X   Mesa      B / Y   Reiniciar" : "M   Máscara     T   Antorcha     R   Reiniciar",
+            new Vector3(0,1.218f,1.153f),.031f,new Color(.78f,.88f,.96f));
     }
 
     private void BuildVisor()
@@ -315,15 +315,16 @@ public sealed partial class WeldingPractice : MonoBehaviour
         else if (target != null && !ready)
             status.text = "Cordón completo. Práctica terminada.";
         else if (!maskOn)
-            status.text = xr ? "Toma la máscara y acércala a tu cara." : "Pulsa M para ponerte la máscara.";
+            status.text = xr ? (maskHand == null ? "1   Toma la máscara con grip" : "Llévala a tu cara") : "Pulsa M para ponerte la máscara.";
         else if (torchHand == null && !deskTorch)
-            status.text = xr ? "Toma la antorcha con el grip." : "Pulsa T para tomar la antorcha.";
+            status.text = xr ? "2   Agarra la antorcha con grip" : "Pulsa T para tomar la antorcha.";
         else if (welding)
-            status.text = "Soldando. Recorre toda la ranura.";
+            status.text = "Recorre la ranura";
         else
-            status.text = ready ? "Mantén el gatillo y recorre la ranura." : "Deja una placa sobre la mesa y acerca la boquilla.";
+            status.text = ready ? "4   Aprieta el gatillo y avanza" : "3   Acerca la punta a la ranura";
         status.color = (arcActive && !maskOn) || requireRelease ? Amber : Color.white;
         RefreshFeedback();
+        Report(welding);
     }
 
     private void ReadHand(Hand hand)
@@ -532,10 +533,39 @@ public sealed partial class WeldingPractice : MonoBehaviour
         label.alignment = TextAlignment.Center;
         label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         label.GetComponent<MeshRenderer>().sharedMaterial = label.font.material;
-        label.fontSize = 64;
-        label.characterSize = size * .15f;
+        label.fontSize = 80;
+        label.characterSize = size * .125f;
         label.color = color;
+        float width = Mathf.Abs(position.x) > .9f ? .56f :
+            Mathf.Abs(position.x) > .3f ? .32f : position.y > 1.69f && position.y < 1.8f ? .48f : 1.13f;
+        rows.Add(new PanelRow { text = label, renderer = label.GetComponent<Renderer>(),
+            origin = position, width = width, height = size });
         return label;
+    }
+
+    private sealed class PanelRow
+    {
+        public TextMesh text;
+        public Renderer renderer;
+        public Vector3 origin;
+        public float width, height;
+        public string last;
+    }
+    private readonly List<PanelRow> rows = new();
+
+    private void LateUpdate()
+    {
+        foreach (var row in rows)
+        {
+            string value = row.text.text;
+            if (value == row.last || string.IsNullOrEmpty(value)) continue;
+            Bounds bounds = row.renderer.localBounds;
+            if (bounds.size.x <= 0 || bounds.size.y <= 0) continue;
+            float scale = Mathf.Min(row.width / bounds.size.x, row.height / bounds.size.y);
+            row.text.transform.localScale = Vector3.one * scale;
+            row.text.transform.localPosition = row.origin - bounds.center * scale;
+            row.last = value;
+        }
     }
 
     private void OnDestroy()

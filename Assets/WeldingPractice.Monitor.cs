@@ -12,7 +12,7 @@ public sealed partial class WeldingPractice
     private void BuildScenario()
     {
         if (xr) scenario = Action("Escenario", "<XRController>{LeftHand}/thumbstickClicked");
-        modeLabel = Label("", new Vector3(.49f,1.705f,1.166f),.019f,Amber);
+        modeLabel = Label("", new Vector3(.43f,1.731f,1.153f),.029f,Amber);
         rail = new GameObject("Plataforma simulada");
         for (int side=-1; side<=1; side+=2)
         {
@@ -61,9 +61,9 @@ public sealed partial class WeldingPractice
 
     private void BuildMonitor()
     {
-        measures = Label("", new Vector3(0,1.473f,1.166f), .025f, Color.white);
-        verdict = Label("", new Vector3(0,1.398f,1.166f), .029f, Mint);
-        guidance = Label("", new Vector3(0,1.325f,1.166f), .023f, Color.white);
+        measures = Label("", new Vector3(0,1.43f,1.153f), .035f, Color.white);
+        verdict = Label("", new Vector3(0,1.35f,1.153f), .040f, Mint);
+        guidance = Label("", new Vector3(0,1.283f,1.153f), .029f, Color.white);
     }
 
     private void Evaluate(Plate plate, int segment, Vector3 point, bool arcOn, bool welding)
@@ -113,9 +113,18 @@ public sealed partial class WeldingPractice
         var s = plate.Score;
         bool done = plate.Count == plate.Seam.Length;
         bool pass = s.Pass(done) && unprotected == 0;
+        if (!done && !welding && s.Seconds == 0 && s.UnsafeStarts + unprotected == 0)
+        {
+            measures.text = heightMode && !clipped ? "Confirma los dos bloques en orden" :
+                !maskOn ? "Máscara a la izquierda" : "Placa en el centro";
+            verdict.text = !maskOn ? "Mantén el botón lateral" : "Sigue la línea de color";
+            verdict.color = Mint;
+            guidance.text = xr ? "Palanca derecha: altura    ·    Pulsa para cambiar vista" : "H cambia de escenario";
+            return;
+        }
         measures.text = done ?
             $"Ángulo {s.Percent(s.AngleTime)}%    Dist. {s.Percent(s.GapTime)}%    Ritmo {s.Percent(s.PaceTime)}%    Eje {s.Percent(s.PathTime)}%    Flujo {s.Flow}%" :
-            welding ? $"Inclinación {s.Angle:F0}°    Altura {s.Gap:F0} mm    Avance {s.Speed:F0} mm/s    Desvío {s.Offset:F0} mm" :
+            welding ? $"{s.Angle:F0}°   ·   Altura {s.Gap:F0} mm   ·   {s.Speed:F0} mm/s   ·   Eje {s.Offset:F0} mm" :
             "Centra la punta y avanza sin interrumpir el arco";
         verdict.color = s.UnsafeStarts > 0 || (done && !pass) ? Amber : Mint;
         verdict.text = done ? (pass ? "APROBADO" : "RECHAZADO") + $"   /   Técnica {s.Quality}/100" :

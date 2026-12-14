@@ -7,7 +7,7 @@ La entrega se instala como **Soldadura XR E4** (cl.taller.soldadurae4). Puede co
 ## Inicio en Quest
 
 1. Con el área despejada, inicia la aplicación y concede acceso a los datos de la sala si quieres usar superficies. El panel muestra los controles y el contador de FPS.
-2. Mira horizontalmente hacia la zona de trabajo. Pulsa **X** para elegir la mesa clasificada más cercana. Sin datos de sala, coloca el mando derecho sobre el centro deseado, a la altura del tablero, y pulsa **A**. El origen es el centro del mando. Comprueba la alineación antes de tocar objetos. Ajusta con A si hace falta.
+2. Mira al frente al iniciar. La estación aparece centrada a 64 cm y el tablero queda 57 cm por debajo de los ojos. Con las manos libres, pulsa **A** para repetir el centrado desde donde estés. Mueve la palanca derecha hacia arriba o abajo para ajustar la altura y suéltala para fijarla. **X** busca la mesa detectada más cercana. Comprueba la alineación física antes de empezar.
 3. Cuando la plataforma admita guardar el ancla, el panel lo indicará. Al volver a abrir, espera a la recuperación. Si no se localiza, utiliza A. Pulsa el stick derecho para alternar entre sala y taller virtual.
 4. Pulsa el stick izquierdo para cambiar de escenario. Se reinicia la práctica. En altura, confirma con grip el bloque izquierdo (arnés) y luego el derecho (conexión). Es una simulación en el suelo, sin desplazamientos ni desniveles reales.
 5. Acerca un mando a la máscara, mantén grip y llévala a la cara. Para retirarla usa grip con la mano libre junto al rostro. Con grip toma la antorcha. Centra su punta en la ranura y mantén el gatillo mientras recorres los tramos. Usa grip para cambiar placas.

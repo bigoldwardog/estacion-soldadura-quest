@@ -27,7 +27,7 @@ Se reutilizan materiales y ocho chispas. Los sonidos se generan una sola vez y e
 - En altura, intentar antes de confirmar ambos bloques, revisar la infracción y repetir tras reiniciar. Comprobar audio, vibración, contraste y comodidad.
 - Repetir en Quest 3 si está disponible y registrar diferencias.
 
-## Primera prueba en Quest 2
+## Primera prueba en Quest 2 (versión anterior al rediseño del panel)
 
 Soldadura XR E4 arrancó en el visor y solicitó 80 Hz con respuesta positiva. El mínimo acumulado de la aplicación desde el arranque fue 9,1 FPS, incluyendo la inicialización. El archivo FPS-Quest2.csv conserva las ventanas recuperadas del registro de Unity. Hay intervalos sin captura. El indicador de arco corresponde al instante de cada muestra.
 

@@ -14,7 +14,9 @@ public sealed partial class WeldingPractice
     private ARAnchorManager anchors;
     private ARCameraManager passthrough;
     private ARMeshManager roomMesh;
-    private InputAction place, scan, toggle;
+    private InputAction place, scan, toggle, heightStick;
+    private bool centered, adjusting;
+    private float confirmUntil;
     private TextMesh roomInfo;
     private int generation;
     private bool seenPermission, triedRestore, mixed;
@@ -36,10 +38,11 @@ public sealed partial class WeldingPractice
             if (desired > 0) Debug.Log($"Frecuencia {desired} Hz solicitada: {display.TryRequestDisplayRefreshRate(desired)}");
             rates.Dispose();
         }
+        heightStick = Action("Altura", "<XRController>{RightHand}/thumbstick");
         place = Action("Colocar", "<XRController>{RightHand}/primaryButton");
         scan = Action("Mesa", "<XRController>{LeftHand}/primaryButton");
         toggle = Action("Modo", "<XRController>{RightHand}/thumbstickClicked");
-        roomInfo = Label("", new Vector3(0,1.84f,1.166f), .024f, Color.white);
+        roomInfo = Label("", new Vector3(0,1.84f,1.153f), .034f, Color.white);
         Cube("Estado sala", new Vector3(0,1.84f,1.19f), new Vector3(1.32f,.095f,.035f), new Color(.08f,.13f,.16f));
         new GameObject("Sesión XR").AddComponent<ARSession>();
         rig.gameObject.SetActive(false);
@@ -82,14 +85,47 @@ public sealed partial class WeldingPractice
         if (seenPermission) roomMesh.enabled = value;
         foreach (var mesh in roomMesh.meshes)
             if (mesh) mesh.GetComponent<Renderer>().enabled = value;
-        roomInfo.text = value ? "RM   /   A: centro manual    X: buscar mesa    Stick derecho: VR" : "VR   /   Stick derecho: volver a sala";
+        roomInfo.text = value ? "Mira al frente y pulsa A para centrar" : "VR   /   Stick derecho: volver a sala";
     }
 
     private void RoomControls()
     {
         if (toggle.WasPressedThisFrame()) SetMixed(!mixed);
-        if (!mixed) return;
-        if (currentAnchor && currentAnchor.trackingState == TrackingState.Tracking)
+        if (headTracked.ReadValue<float>() < .5f) return;
+        Vector3 forward = Vector3.ProjectOnPlane(view.transform.forward,Vector3.up);
+        if (forward.sqrMagnitude < .01f) return;
+        forward.Normalize();
+        bool free = torchHand == null && maskHand == null && left.HeldPlate == null && right.HeldPlate == null;
+        if (!centered && free)
+        {
+            Align(view.transform.position + forward * .64f - Vector3.up * .57f, Quaternion.LookRotation(forward));
+            centered = true;
+            Debug.Log("[Taller] Centrado inicial");
+            return;
+        }
+        float stick = heightStick.ReadValue<Vector2>().y;
+        if (free && Mathf.Abs(stick) > .45f)
+        {
+            if (!adjusting) { generation++; currentAnchor = null; triedRestore = true; }
+            adjusting = true;
+            float desiredY = Mathf.Clamp(view.transform.position.y - stick * .25f * Time.unscaledDeltaTime,
+                TableHeight + .32f, TableHeight + .87f);
+            rig.position += Vector3.up * (desiredY - view.transform.position.y);
+            roomInfo.text = "Suelta la palanca para fijar la altura";
+            return;
+        }
+        if (adjusting)
+        {
+            adjusting = false;
+            roomInfo.text = "Altura ajustada";
+            if (mixed && anchors.subsystem != null && anchors.subsystem.running) Save(generation);
+        }
+        if (confirmUntil > 0 && Time.unscaledTime > confirmUntil)
+        {
+            confirmUntil = 0;
+            roomInfo.text = "A   Centrar frente a ti   ·   X   Buscar mesa";
+        }
+        if (mixed && currentAnchor && currentAnchor.trackingState == TrackingState.Tracking)
         {
             var pose = currentAnchor.transform;
             if (Vector3.Distance(pose.position,TableCenter) > .004f ||
@@ -102,7 +138,7 @@ public sealed partial class WeldingPractice
             planes.enabled = roomMesh.enabled = true;
         }
 #endif
-        if (!triedRestore && anchors.subsystem != null && anchors.subsystem.running && Time.unscaledTime - startup > 2)
+        if (mixed && !triedRestore && anchors.subsystem != null && anchors.subsystem.running && Time.unscaledTime - startup > 2)
         {
             triedRestore = true;
             if (System.Guid.TryParse(PlayerPrefs.GetString(Saved), out var guid))
@@ -118,8 +154,7 @@ public sealed partial class WeldingPractice
         Vector3 center = Vector3.zero;
         if (manual)
         {
-            if (right.Tracked.ReadValue<float>() < .5f) return;
-            center = rig.TransformPoint(right.Position.ReadValue<Vector3>());
+            center = view.transform.position + forward * .64f - Vector3.up * .57f;
         }
         else
         {
@@ -132,18 +167,18 @@ public sealed partial class WeldingPractice
             }
             if (float.IsInfinity(best))
             {
-                roomInfo.text = "Sin mesa detectada   /   A con el mando en el centro para colocar";
+                roomInfo.text = "Sin mesa detectada. Pulsa A para centrar";
                 return;
             }
         }
-        var forward = Vector3.ProjectOnPlane(view.transform.forward, Vector3.up);
-        if (forward.sqrMagnitude < .01f) return;
+
         triedRestore = true;
         generation++;
         currentAnchor = null;
         Align(center, Quaternion.LookRotation(forward));
-        roomInfo.text = "Colocación local   /   A: ajustar    X: mesa";
-        if (anchors.subsystem != null && anchors.subsystem.running) Save(generation);
+        roomInfo.text = manual ? "Estación centrada" : "Mesa seleccionada";
+        confirmUntil = Time.unscaledTime + 3;
+        if (mixed && anchors.subsystem != null && anchors.subsystem.running) Save(generation);
     }
 
     private static readonly Vector3 TableCenter = new(0, TableHeight, .76f);
@@ -163,9 +198,12 @@ public sealed partial class WeldingPractice
             if (!this || ticket != generation || !mixed || !loaded.status.IsSuccess()) return;
             var t = loaded.value.transform;
             if (loaded.value.trackingState != TrackingState.Tracking || torchHand != null || maskHand != null) return;
+            var relative = view.transform.InverseTransformPoint(t.position);
+            if (relative.z < .32f || relative.z > 1.15f || Mathf.Abs(relative.x) > .35f ||
+                relative.y > -.15f || relative.y < -.95f || left.HeldPlate != null || right.HeldPlate != null) return;
             currentAnchor = loaded.value;
             Align(t.position,t.rotation);
-            roomInfo.text = "Ancla recuperada   /   A: ajustar    X: mesa";
+            roomInfo.text = "Posición recuperada   ·   A para centrar";
         }
         catch (System.Exception e) { Debug.LogWarning(e.Message); }
     }
@@ -183,7 +221,7 @@ public sealed partial class WeldingPractice
             currentAnchor = result.value;
             PlayerPrefs.SetString(Saved,saved.value.guid.ToString());
             PlayerPrefs.Save();
-            roomInfo.text = "Ancla guardada   /   A: ajustar    X: mesa";
+            roomInfo.text = "Posición guardada   ·   A para centrar";
             if (System.Guid.TryParse(old,out var previous) && previous != saved.value.guid)
                 await anchors.TryEraseAnchorAsync(new AnchorId(previous));
         }

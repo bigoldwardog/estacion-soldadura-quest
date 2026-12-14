@@ -67,7 +67,7 @@ public sealed partial class WeldingPractice
         notice = view.gameObject.AddComponent<AudioSource>();
         bell = MakeSound(760, .16f);
         warning = MakeSound(260, .23f);
-        stats = Label("", new Vector3(-.54f, 1.706f, 1.166f), .020f, Color.white);
+        stats = Label("", new Vector3(-.432f, 1.731f, 1.153f), .030f, Color.white);
     }
 
     private void Signals(bool on, bool completed)
