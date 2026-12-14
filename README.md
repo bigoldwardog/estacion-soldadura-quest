@@ -1,30 +1,41 @@
-# Estación de soldadura VR
+# Estación de soldadura XR · práctica E4
 
-Primera práctica de seguridad en Unity 6000.3.29f1, para Meta Quest 2 y 3 con mandos Touch. El taller low poly se genera al iniciar la escena.
+Proyecto de Ronald Salgado para TILE12. El usuario es un estudiante de taller que practica una secuencia preventiva y recibe una evaluación de su recorrido. La realidad mixta permite utilizar la mesa de la sala como referencia y ver el entorno. El resultado es didáctico y no certifica una unión física.
 
-## Controles en Quest
+## Inicio en Quest
 
-- Acerca cualquiera de los mandos a la máscara y mantén presionado el botón lateral (grip). Llévala a tu cara hasta que se equipe. Para retirarla, acerca la mano libre a la cara y presiona el grip.
-- Usa el grip de la mano libre para agarrar y lanzar una placa. El soporte a la derecha del panel tiene tres patrones adicionales. Deja una placa boca arriba sobre la mesa para soldarla. Cada una conserva su avance aunque la muevas.
-- Acerca un mando a la antorcha y sujétala con el grip. Acerca la boquilla a la ranura de la placa y mantén el gatillo mientras la recorres.
-- Con la máscara puesta, el arco y las chispas indican el contacto. El cordón cambia de color y el panel muestra el avance. Al completarlo, el panel indica que terminaste.
-- Sin máscara, el arco y las chispas se ven intensos alrededor de la boquilla. La máscara oscurece un poco la vista y atenúa el arco y las chispas. El cordón solo avanza con la máscara puesta.
-- Pulsa B o Y para devolver todas las placas a sus posiciones iniciales y reiniciar sus cordones.
+1. Con el área despejada, inicia la aplicación y concede acceso a los datos de la sala si quieres usar superficies. El panel muestra los controles y el contador de FPS.
+2. Mira horizontalmente hacia la zona de trabajo. Pulsa **X** para elegir la mesa clasificada más cercana. Sin datos de sala, coloca el mando derecho sobre el centro deseado, a la altura del tablero, y pulsa **A**. El origen es el centro del mando. Comprueba la alineación antes de tocar objetos. Ajusta con A si hace falta.
+3. Cuando la plataforma admita guardar el ancla, el panel lo indicará. Al volver a abrir, espera a la recuperación. Si no se localiza, utiliza A. Pulsa el stick derecho para alternar entre sala y taller virtual.
+4. Pulsa el stick izquierdo para cambiar de escenario. Se reinicia la práctica. En altura, confirma con grip el bloque izquierdo (arnés) y luego el derecho (conexión). Es una simulación en el suelo, sin desplazamientos ni desniveles reales.
+5. Acerca un mando a la máscara, mantén grip y llévala a la cara. Para retirarla usa grip con la mano libre junto al rostro. Con grip toma la antorcha. Centra su punta en la ranura y mantén el gatillo mientras recorres los tramos. Usa grip para cambiar placas.
+6. Al completar el cordón, revisa el resultado en el panel. **B o Y** reinicia las cuatro placas y elimina infracciones. El botón no desequipa la máscara.
 
-## Abrir y compilar
+## Prueba en PC
 
-1. Agrega esta carpeta a Unity Hub y ábrela con Unity **6000.3.29f1**. La instalación requiere Android Build Support, Android SDK & NDK Tools y OpenJDK.
-2. Abre `Assets/Practica.unity`. Si la escena aún no existe, ejecuta **Soldadura → Preparar proyecto Quest** después de que Unity importe los paquetes.
-3. Elige **Soldadura → Abrir y probar práctica**. Unity abrirá la escena en modo Play y generará el taller. En la pestaña Game, pulsa **M** para equipar la máscara y **T** para tomar la antorcha. Mantén clic izquierdo mientras recorres la ranura con el cursor. **1–4** cambia entre recta, ángulo, zigzag y arco. **R** reinicia.
-4. Selecciona **Android** en Build Profiles y ejecuta **Soldadura → Compilar APK**. La salida predeterminada es `Builds/SoldaduraQuest.apk`.
+Abre el proyecto en Unity 6000.3.30f1 con Android Build Support, SDK, NDK y OpenJDK. El original a32abc6 usaba 6000.3.29f1. Espera la restauración de paquetes. En el menú Soldadura selecciona Abrir y probar práctica. En Game usa M para máscara, T para antorcha, clic para arco, 1–4 para placas, R para reiniciar, H para cambiar escenario y E dos veces para las verificaciones en altura. El ratón proyecta un punto con altura y ángulo fijos. Las pruebas de esas dos variables requieren mandos.
 
-El APK se instala por USB con el modo desarrollador habilitado en el visor. Con ADB, usa `adb devices` y `adb install -r Builds/SoldaduraQuest.apk`. Abre la app desde **Orígenes desconocidos**. Si están conectados ambos visores, indica el número de serie con `adb -s SERIE install -r Builds/SoldaduraQuest.apk`.
+Para compilar selecciona Android y Soldadura → Compilar APK. El destino es Builds/SoldaduraQuest.apk. La configuración de OpenXR se aplica en Assets/Editor/QuestBuild.cs.
 
-## Prueba presencial
+## Evaluación reproducible
 
-| Comprobación | Quest 2 | Quest 3 |
-| --- | --- | --- |
-| Arranque inmersivo, imagen en ambos ojos y seguimiento de cabeza y mandos | Pendiente | Pendiente |
-| Tomar la antorcha y disparar sobre la placa sin máscara. El arco y las chispas se ven intensos y el avance sigue en 0 %. | Pendiente | Pendiente |
-| Equipar la máscara y completar el cordón. La vista se oscurece ligeramente, las chispas se atenúan y el marcador llega al 100 %. | Pendiente | Pendiente |
-| Reiniciar con B o Y y repetir el ejercicio. | Pendiente | Pendiente |
+Cada placa conserva sus muestras. Mientras hay contacto válido, máscara y gatillo, se acumula el tiempo en rango para cuatro variables. El eje de la boquilla se compara con la normal de la placa. El avance se mide como desplazamiento sobre la ranura en ventanas de al menos 0,1 s. La primera ventana arranca a velocidad cero. El quinto indicador resta 15 puntos por reanudar el arco, con mínimo cero.
+
+| Indicador | Rango de entrenamiento |
+| --- | --- |
+| Inclinación respecto de la normal | Hasta 35° |
+| Separación vertical local | −2 a 20 mm, incluidos 2 mm de tolerancia de seguimiento |
+| Desviación lateral | Hasta 12 mm |
+| Avance | 10 a 160 mm/s |
+
+La técnica es el promedio entero de los cinco indicadores. Para aprobar se necesita cobertura completa, media ≥75, cada una de las cuatro variables temporales ≥50 %, cero episodios de arco sin máscara en esa placa y cero intentos sin completar la verificación en altura. Son umbrales configurables en el código, provisionales para mandos Touch. Los límites de contacto de FindContact son más amplios que los de puntuación. Fuera del contacto se interrumpe la muestra. El panel muestra tiempo de arco, no duración total.
+
+## Mapa del proyecto
+
+- WeldingPractice.cs coordina el visor, las manos, la máscara, los estados y el arco.
+- WeldingPractice.Plates.cs transforma la punta a coordenadas locales y busca el tramo más cercano.
+- WeldingPractice.Monitor.cs gestiona las muestras y las verificaciones en altura. PracticeScore.cs decide el resultado. Tests/ScoreTest.cs permite probarlo sin Unity.
+- WeldingPractice.Room.cs usa AR Foundation con Unity OpenXR Meta para cámara, planos, malla y anclas. No incluye MRUK. La oclusión depende de geometría capturada y no detecta personas dinámicamente.
+- WeldingPractice.Feedback.cs genera audio, impulsos, sombras aproximadas y muestras de rendimiento.
+
+Consulta RENDIMIENTO.md antes de la demostración.

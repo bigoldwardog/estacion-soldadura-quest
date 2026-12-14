@@ -61,6 +61,7 @@ public static class QuestBuild
         FeatureHelpers.RefreshFeatures(group);
         EnableFeature(group, "com.unity.openxr.feature.metaquest");
         EnableFeature(group, "com.unity.openxr.feature.input.oculustouch");
+        EnableFeature(group, "com.unity.openxr.feature.meta-display-utilities");
         foreach (string capability in new[] { "session", "camera", "plane", "anchor", "mesh" })
             EnableFeature(group, "com.unity.openxr.feature.arfoundation-meta-" + capability);
         var openXR = OpenXRSettings.GetSettingsForBuildTargetGroup(group);

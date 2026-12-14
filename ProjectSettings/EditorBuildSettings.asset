@@ -8,4 +8,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Practica.unity
     guid: 56dd5279c3ee49c5bfba6cd5a251ae30
-  m_configObjects: {}
+  m_configObjects:
+    com.unity.xr.arfoundation.simulation_settings: {fileID: 11400000, guid: 563a549b56e9c5e488613613b35c7a3a, type: 2}
+    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 0c85dfcf7a7ec074eaffc6d17de16290, type: 2}
+    com.unity.xr.openxr.settings4: {fileID: 11400000, guid: b153a99bc8bb20640a302540473c07a8, type: 2}
+  m_UseUCBPForAssetBundles: 0

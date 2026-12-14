@@ -1,3 +1,4 @@
+using UnityEngine.XR.OpenXR.Features.Meta;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.XR.ARFoundation;
@@ -25,6 +26,16 @@ public sealed partial class WeldingPractice
     {
         if (!xr) return;
         startup = Time.unscaledTime;
+        var display = UnityEngine.XR.Management.XRGeneralSettings.Instance.Manager.activeLoader
+            .GetLoadedSubsystem<UnityEngine.XR.XRDisplaySubsystem>();
+        if (display != null && display.TryGetSupportedDisplayRefreshRates(Unity.Collections.Allocator.Temp, out var rates))
+        {
+            float desired = 0;
+            foreach (var rate in rates)
+                if (rate > 72.5f && (desired == 0 || rate < desired)) desired = rate;
+            if (desired > 0) Debug.Log($"Frecuencia {desired} Hz solicitada: {display.TryRequestDisplayRefreshRate(desired)}");
+            rates.Dispose();
+        }
         place = Action("Colocar", "<XRController>{RightHand}/primaryButton");
         scan = Action("Mesa", "<XRController>{LeftHand}/primaryButton");
         toggle = Action("Modo", "<XRController>{RightHand}/thumbstickClicked");
@@ -69,6 +80,8 @@ public sealed partial class WeldingPractice
             if (part.name is "Piso" or "Pared" or "Zócalo" or "Pata" or "Refuerzo" or "Mesa" or "Borde de seguridad")
                 part.GetComponent<Renderer>().enabled = !value;
         if (seenPermission) roomMesh.enabled = value;
+        foreach (var mesh in roomMesh.meshes)
+            if (mesh) mesh.GetComponent<Renderer>().enabled = value;
         roomInfo.text = value ? "RM   /   A: centro manual    X: buscar mesa    Stick derecho: VR" : "VR   /   Stick derecho: volver a sala";
     }
 
@@ -76,6 +89,12 @@ public sealed partial class WeldingPractice
     {
         if (toggle.WasPressedThisFrame()) SetMixed(!mixed);
         if (!mixed) return;
+        if (currentAnchor && currentAnchor.trackingState == TrackingState.Tracking)
+        {
+            var pose = currentAnchor.transform;
+            if (Vector3.Distance(pose.position,TableCenter) > .004f ||
+                Mathf.Abs(Mathf.DeltaAngle(pose.eulerAngles.y,0)) > .6f) Align(pose.position,pose.rotation);
+        }
 #if UNITY_ANDROID && !UNITY_EDITOR
         if (!seenPermission && UnityEngine.Android.Permission.HasUserAuthorizedPermission(RoomPermission))
         {
@@ -121,6 +140,7 @@ public sealed partial class WeldingPractice
         if (forward.sqrMagnitude < .01f) return;
         triedRestore = true;
         generation++;
+        currentAnchor = null;
         Align(center, Quaternion.LookRotation(forward));
         roomInfo.text = "Colocación local   /   A: ajustar    X: mesa";
         if (anchors.subsystem != null && anchors.subsystem.running) Save(generation);

@@ -1,0 +1,28 @@
+# Rendimiento en Quest
+
+Pendiente de medición en dispositivo. El editor, la frecuencia solicitada y los tiempos de compilación no son pruebas de FPS sostenidos.
+
+| Momento | Base a32abc6 | Entrega E4 | Prueba |
+| --- | ---: | ---: | --- |
+| Inicio tras cargar | — | — | Misma orientación inicial |
+| Cuatro placas visibles | — | — | Incluir panel y soporte |
+| Arco activo | — | — | Misma placa, máscara y recorrido |
+| Peor segundo | — | — | Mínimo del recorrido |
+
+## Protocolo
+
+1. Registrar modelo, sala, versión, frecuencia efectiva y estado de grabación. Usar el mismo visor y frecuencia para comparar la base y la entrega en taller virtual. Medir la sala mixta por separado.
+2. Usar el overlay de rendimiento del visor en ambas versiones. Repetir tres veces un recorrido de igual duración. Registrar caídas y bloqueos.
+3. El contador de la aplicación usa ventanas de aproximadamente un segundo. Con USB y ADB en PowerShell, recuperar las muestras con **adb logcat -d -s Unity | Select-String -SimpleMatch '[Taller]'**. El mínimo acumulado incluye el arranque. Calcular también el peor segundo dentro del recorrido. El contador complementa al del compositor.
+4. Verificar más de 72 FPS durante toda la interacción. Si el visor sigue a 72 Hz, documentar la limitación. Un promedio alto puede ocultar caídas.
+
+## Decisiones por contrastar
+
+Se reutilizan materiales y ocho chispas. Los sonidos se generan una sola vez y el panel de métricas se actualiza cada 120 ms. Los apoyos usan seis planos transparentes en lugar de mapas de sombras dinámicos. La malla de sala solo escribe profundidad. Se solicita la frecuencia disponible más baja por encima de 72,5 Hz. El visor puede rechazarla. La composición de la sala, el texto y las transparencias tienen coste. No se atribuyen ganancias sin comparar capturas.
+
+## Aceptación
+
+- Probar A sin sala, reabrir y comprobar la recuperación física. En otra sala probar X con mesa detectada, denegar permisos en una prueba independiente y verificar la alternativa manual. Observar la oclusión detrás de una superficie escaneada.
+- Intentar un arco sin máscara, equiparla y terminar. Debe quedar rechazado. Reiniciar y repetir correctamente. Comparar con una pasada demasiado rápida.
+- En altura, intentar antes de confirmar ambos bloques, revisar la infracción y repetir tras reiniciar. Comprobar audio, vibración, contraste y comodidad.
+- Repetir en Quest 3 si está disponible y registrar diferencias.
