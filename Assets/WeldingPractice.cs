@@ -98,6 +98,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
         BuildWorkshop();
         BuildVisor();
         BuildMonitor();
+        BuildSignals();
         RefreshFeedback();
     }
 
@@ -277,6 +278,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
             flareUsedThisPress = true;
         }
 
+        Signals(arcActive, welding && target.Count == target.Seam.Length);
         AnimateArc(arcActive, origin, now);
         UpdateAfterimage(now);
         if (maskOn)
@@ -524,6 +526,9 @@ public sealed partial class WeldingPractice : MonoBehaviour
     private void OnDestroy()
     {
         Application.onBeforeRender -= UpdateHead;
+        Destroy(sparkSound);
+        Destroy(bell);
+        Destroy(warning);
         foreach (var action in actions)
             action.Dispose();
         foreach (var material in materials.Values)
