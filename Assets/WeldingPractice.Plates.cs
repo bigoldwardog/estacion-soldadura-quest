@@ -300,6 +300,9 @@ public sealed partial class WeldingPractice
     private void ResetPractice()
     {
         requireRelease = true;
+        harness = clipped = blocked = false;
+        unprotected = 0;
+        UpdateScenario();
         unsafePlate = null;
         activePlate = null;
         nextReport = 0;

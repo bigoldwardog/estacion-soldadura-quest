@@ -99,6 +99,8 @@ public sealed partial class WeldingPractice : MonoBehaviour
         BuildVisor();
         BuildMonitor();
         BuildSignals();
+        SetupRoom();
+        BuildScenario();
         RefreshFeedback();
     }
 
@@ -225,6 +227,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
         if (xr)
         {
             UpdateHead();
+            RoomControls();
             ReadHand(left);
             ReadHand(right);
         }
@@ -244,6 +247,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
             SelectDesktopPlate(keyboard);
         }
 
+        ScenarioControls();
         RecoverLostPlates();
         bool trigger = xr ? torchHand != null && torchHand.Trigger.ReadValue<float>() > .6f :
             deskTorch && Mouse.current?.leftButton.isPressed == true;
@@ -259,6 +263,14 @@ public sealed partial class WeldingPractice : MonoBehaviour
             displayedPlate = target;
         bool ready = target != null && target.Count < target.Seam.Length;
         bool arcActive = trigger && ready && !requireRelease;
+        bool denied = arcActive && heightMode && !clipped;
+        if (denied && !blocked)
+        {
+            unprotected++;
+            notice.PlayOneShot(warning);
+        }
+        blocked = denied;
+        arcActive &= !denied;
         bool welding = arcActive && maskOn;
         Evaluate(target, segment, contact, arcActive, welding);
         if (welding)
@@ -293,7 +305,10 @@ public sealed partial class WeldingPractice : MonoBehaviour
             veil.color = new Color(.95f, .98f, 1f, .35f * rise * fade);
         }
 
-        if (arcActive && !maskOn)
+        if (heightMode && !clipped)
+            status.text = !xr ? "E: confirmar arnés y después conexión" :
+                harness ? "Grip en bloque derecho: conectar arnés" : "Grip en bloque izquierdo: equipar arnés";
+        else if (arcActive && !maskOn)
             status.text = "Arco sin protección. Ponte la máscara.";
         else if (requireRelease)
             status.text = "Suelta el gatillo para volver a empezar.";

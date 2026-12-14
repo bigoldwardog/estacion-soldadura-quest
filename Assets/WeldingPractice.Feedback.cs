@@ -51,7 +51,7 @@ public sealed partial class WeldingPractice
             if (on) buzz.Play();
             else buzz.Stop();
         }
-        if (completed) notice.PlayOneShot(displayedPlate.Score.Pass(true) ? bell : warning);
+        if (completed) notice.PlayOneShot(displayedPlate.Score.Pass(true) && unprotected == 0 ? bell : warning);
         if (xr && on && Time.unscaledTime >= pulseAt)
         {
             var device = InputDevices.GetDeviceAtXRNode(torchHand == left ? XRNode.LeftHand : XRNode.RightHand);

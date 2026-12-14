@@ -2,6 +2,58 @@ using UnityEngine;
 
 public sealed partial class WeldingPractice
 {
+    private bool heightMode, harness, clipped, blocked;
+    private GameObject rail;
+    private Renderer beltPad, clipPad;
+    private TextMesh modeLabel;
+    private UnityEngine.InputSystem.InputAction scenario;
+    private int unprotected;
+
+    private void BuildScenario()
+    {
+        if (xr) scenario = Action("Escenario", "<XRController>{LeftHand}/thumbstickClicked");
+        modeLabel = Label("", new Vector3(.49f,1.705f,1.166f),.019f,Amber);
+        rail = new GameObject("Plataforma simulada");
+        for (int side=-1; side<=1; side+=2)
+        {
+            Cube("Poste",new Vector3(.83f*side,.58f,.7f), new Vector3(.045f,1.16f,.045f),Amber,rail.transform);
+            Cube("Baranda",new Vector3(.83f*side,1.16f,.7f),new Vector3(.05f,.05f,.85f),Amber,rail.transform);
+        }
+        beltPad = Cube("Arnés",new Vector3(-.56f,1.025f,.47f),new Vector3(.14f,.09f,.12f),Amber,rail.transform).GetComponent<Renderer>();
+        clipPad = Cube("Conexión",new Vector3(.56f,1.025f,.47f),new Vector3(.14f,.09f,.12f),Amber,rail.transform).GetComponent<Renderer>();
+        UpdateScenario();
+    }
+
+    private void UpdateScenario()
+    {
+        rail.SetActive(heightMode);
+        modeLabel.text = heightMode ? "ALTURA" : xr ? "L3: ALTURA" : "H: ALTURA";
+        beltPad.sharedMaterial = Paint(harness ? Mint : Amber);
+        clipPad.sharedMaterial = Paint(clipped ? Mint : Amber);
+    }
+
+    private void ScenarioControls()
+    {
+        var keys = UnityEngine.InputSystem.Keyboard.current;
+        if (xr ? scenario.WasPressedThisFrame() : keys?.hKey.wasPressedThisFrame == true)
+        {
+            heightMode = !heightMode;
+            ResetPractice();
+        }
+        if (!heightMode || clipped) return;
+        var pad = harness ? clipPad : beltPad;
+        bool Touch(Hand hand) => hand.HadTracking && hand.HeldPlate == null && hand != torchHand &&
+            hand != maskHand && hand.Grip.ReadValue<float>() > .55f &&
+            Vector3.Distance(hand.Object.transform.position,pad.transform.position) < .13f;
+        if (xr ? Touch(left) || Touch(right) : keys?.eKey.wasPressedThisFrame == true)
+        {
+            if (harness) clipped = true;
+            else harness = true;
+            notice.PlayOneShot(bell);
+            UpdateScenario();
+        }
+    }
+
     private TextMesh measures, verdict, guidance;
     private Plate unsafePlate, activePlate;
     private Vector3 sampleStart;
@@ -60,15 +112,15 @@ public sealed partial class WeldingPractice
         var plate = displayedPlate;
         var s = plate.Score;
         bool done = plate.Count == plate.Seam.Length;
-        bool pass = s.Pass(done);
+        bool pass = s.Pass(done) && unprotected == 0;
         measures.text = done ?
             $"Ángulo {s.Percent(s.AngleTime)}%    Dist. {s.Percent(s.GapTime)}%    Ritmo {s.Percent(s.PaceTime)}%    Eje {s.Percent(s.PathTime)}%    Flujo {s.Flow}%" :
             welding ? $"Inclinación {s.Angle:F0}°    Altura {s.Gap:F0} mm    Avance {s.Speed:F0} mm/s    Desvío {s.Offset:F0} mm" :
             "Centra la punta y avanza sin interrumpir el arco";
         verdict.color = s.UnsafeStarts > 0 || (done && !pass) ? Amber : Mint;
         verdict.text = done ? (pass ? "APROBADO" : "RECHAZADO") + $"   /   Técnica {s.Quality}/100" :
-            s.UnsafeStarts > 0 ? "Intento sin máscara · reinicia para aprobar" :
+            s.UnsafeStarts + unprotected > 0 ? "Infracción de seguridad · reinicia para aprobar" :
             welding ? s.Hint : "Objetivo   /   75 puntos y cero infracciones";
-        guidance.text = $"Arco {s.Seconds:F1} s    ·    Cortes {s.Interruptions}    ·    Sin máscara {s.UnsafeStarts}";
+        guidance.text = $"Arco {s.Seconds:F1} s    ·    Cortes {s.Interruptions}    ·    Sin máscara {s.UnsafeStarts}    ·    Altura {unprotected}";
     }
 }
