@@ -1,6 +1,6 @@
 # Rendimiento en Quest
 
-Pendiente de medición en dispositivo. El editor, la frecuencia solicitada y los tiempos de compilación no son pruebas de FPS sostenidos.
+Medición parcial en dispositivo. El editor, la frecuencia solicitada y los tiempos de compilación no son pruebas de FPS sostenidos.
 
 | Momento | Base a32abc6 | Entrega E4 | Prueba |
 | --- | ---: | ---: | --- |
@@ -26,3 +26,12 @@ Se reutilizan materiales y ocho chispas. Los sonidos se generan una sola vez y e
 - Intentar un arco sin máscara, equiparla y terminar. Debe quedar rechazado. Reiniciar y repetir correctamente. Comparar con una pasada demasiado rápida.
 - En altura, intentar antes de confirmar ambos bloques, revisar la infracción y repetir tras reiniciar. Comprobar audio, vibración, contraste y comodidad.
 - Repetir en Quest 3 si está disponible y registrar diferencias.
+
+## Primera prueba en Quest 2
+
+Soldadura XR E4 arrancó en el visor y solicitó 80 Hz con respuesta positiva. El mínimo acumulado de la aplicación desde el arranque fue 9,1 FPS, incluyendo la inicialización. El archivo FPS-Quest2.csv conserva las ventanas recuperadas del registro de Unity. Hay intervalos sin captura. El indicador de arco corresponde al instante de cada muestra.
+
+Sin arco · 49 muestras, media 79.8 FPS, mínimo 79.8 y máximo 79.8.
+Con arco · pendiente de captura.
+
+Falta comparar con el original en condiciones equivalentes y validar la sesión completa con overlay.
