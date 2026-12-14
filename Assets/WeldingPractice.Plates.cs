@@ -22,6 +22,7 @@ public sealed partial class WeldingPractice
         public SeamPiece[] Seam;
         public Hand HeldBy;
         public int Count;
+        public PracticeScore Score = new();
     }
 
     private sealed class SeamPiece
@@ -299,11 +300,15 @@ public sealed partial class WeldingPractice
     private void ResetPractice()
     {
         requireRelease = true;
+        unsafePlate = null;
+        activePlate = null;
+        nextReport = 0;
         previousPlate = null;
         previousSegment = -1;
         foreach (Plate plate in plates)
         {
             plate.Count = 0;
+            plate.Score = new PracticeScore();
             foreach (SeamPiece piece in plate.Seam)
             {
                 piece.Welded = false;

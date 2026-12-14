@@ -97,6 +97,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
 
         BuildWorkshop();
         BuildVisor();
+        BuildMonitor();
         RefreshFeedback();
     }
 
@@ -193,11 +194,11 @@ public sealed partial class WeldingPractice : MonoBehaviour
             sparks[i].SetActive(false);
         }
 
-        Cube("Panel", new Vector3(0, 1.38f, 1.19f), new Vector3(1.32f, .40f, .035f), charcoal);
-        Cube("Borde del panel", new Vector3(0, 1.565f, 1.168f), new Vector3(1.25f, .008f, .008f), Mint);
-        Label("PRÁCTICA DE SOLDADURA", new Vector3(0, 1.52f, 1.166f), .040f, Mint);
-        status = Label("", new Vector3(0, 1.435f, 1.166f), .032f, Color.white);
-        progress = Label("", new Vector3(0, 1.352f, 1.166f), .025f, Mint);
+        Cube("Panel", new Vector3(0, 1.48f, 1.19f), new Vector3(1.32f, .60f, .035f), charcoal);
+        Cube("Borde del panel", new Vector3(0, 1.765f, 1.168f), new Vector3(1.25f, .008f, .008f), Mint);
+        Label("PRÁCTICA DE SOLDADURA", new Vector3(0, 1.71f, 1.166f), .040f, Mint);
+        status = Label("", new Vector3(0, 1.625f, 1.166f), .032f, Color.white);
+        progress = Label("", new Vector3(0, 1.55f, 1.166f), .025f, Mint);
         Label(xr ? "Grip toma placa  ·  Gatillo suelda  ·  B/Y reinicia" :
             "1–4 placas  ·  M máscara  ·  T antorcha  ·  Clic suelda  ·  R reinicia",
             new Vector3(0, 1.25f, 1.166f), .026f, new Color(.76f, .85f, .86f));
@@ -251,12 +252,14 @@ public sealed partial class WeldingPractice : MonoBehaviour
             flareUsedThisPress = false;
         }
 
-        Plate target = FindContact(ContactPoint(), out int segment, out Vector3 origin);
+        Vector3 contact = ContactPoint();
+        Plate target = FindContact(contact, out int segment, out Vector3 origin);
         if (target != null)
             displayedPlate = target;
         bool ready = target != null && target.Count < target.Seam.Length;
         bool arcActive = trigger && ready && !requireRelease;
         bool welding = arcActive && maskOn;
+        Evaluate(target, segment, contact, arcActive, welding);
         if (welding)
             MarkWeld(target, segment);
         else
