@@ -2,6 +2,8 @@
 
 Proyecto de Ronald Salgado para TILE12. El usuario es un estudiante de taller que practica una secuencia preventiva y recibe una evaluación de su recorrido. La realidad mixta permite utilizar la mesa de la sala como referencia y ver el entorno. El resultado es didáctico y no certifica una unión física.
 
+La entrega se instala como **Soldadura XR E4** (cl.taller.soldadurae4). Puede convivir con la versión anterior (cl.taller.soldaduravr).
+
 ## Inicio en Quest
 
 1. Con el área despejada, inicia la aplicación y concede acceso a los datos de la sala si quieres usar superficies. El panel muestra los controles y el contador de FPS.

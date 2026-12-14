@@ -71,8 +71,8 @@ public static class QuestBuild
         EditorUtility.SetDirty(manager);
         EditorUtility.SetDirty(settings);
 
-        PlayerSettings.productName = "Estación de soldadura VR";
-        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "cl.taller.soldaduravr");
+        PlayerSettings.productName = "Soldadura XR E4";
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "cl.taller.soldadurae4");
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel32;
