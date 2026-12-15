@@ -20,16 +20,10 @@ public static class TableChecks
             throw new System.InvalidOperationException("Para ejecutar la prueba abre una escena vacía.");
         var q = Quaternion.Euler(0,37,0);
         var p = new Vector3(.4f,.83f,-1);
-        var right = p + q * Vector3.right * 1.2f;
-        var back = p + q * Vector3.forward * .7f;
-        if (!WeldingPractice.Rectangle(p,right,back,out var pose,out var size) ||
-            Vector3.Distance(pose.position,(right+back)/2)>.001f || Quaternion.Angle(pose.rotation,q)>.1f ||
-            Vector2.Distance(size,new Vector2(1.2f,.7f))>.001f ||
-            WeldingPractice.Rectangle(p,p,back,out _,out _) ||
-            WeldingPractice.Rectangle(p,right,back+Vector3.up,out _,out _) ||
-            WeldingPractice.Rectangle(p,right,2*p-back,out _,out _))
-            throw new System.Exception("Medición de mesa incorrecta");
-        Debug.Log("[EnsayoMesa] Tres puntos y rechazos correctos");
+        var pose = WeldingPractice.EdgePose(p,q*Vector3.forward+Vector3.down,new Vector2(1.2f,.7f));
+        if (Vector3.Distance(pose.position,p+q*Vector3.forward*.35f)>.001f || Quaternion.Angle(pose.rotation,q)>.1f)
+            throw new System.Exception("Centro de mesa incorrecto");
+        Debug.Log("[EnsayoMesa] Centro y orientación correctos");
         foreach (bool useBoundary in new[] {true,false})
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Additive);

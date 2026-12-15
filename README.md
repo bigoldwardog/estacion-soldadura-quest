@@ -6,29 +6,23 @@ La entrega se instala como **Soldadura XR E4** (cl.taller.soldadurae4). Puede co
 
 ## Inicio en Quest
 
-1. Con el área despejada, inicia la aplicación y concede acceso a los datos de la sala si quieres usar superficies. El panel muestra los controles y el contador de FPS.
-2. Mira al frente al iniciar. La estación aparece centrada a 64 cm y el tablero queda 57 cm por debajo de los ojos. Pulsa **A** en el mando derecho para centrar la estación según la mirada, incluso con un objeto en la mano. Una pulsación genera un tono, un impulso y el aviso «Posición ajustada». Si sujetas algo, suelta el gatillo antes de volver a soldar. El escenario inicial **Placas** tiene desactivado el ajuste de altura. En el escenario de altura la palanca derecha lo conserva solo mientras no se use una mesa escaneada.
-3. Cuando la plataforma admita guardar el ancla, el panel lo indicará. Al volver a abrir, espera a la recuperación. Si no se localiza, utiliza A. Pulsa el stick derecho para alternar entre sala y taller virtual.
-4. Pulsa el stick izquierdo para cambiar de escenario. Se reinicia la práctica. En altura, confirma con grip el bloque izquierdo (arnés) y luego el derecho (conexión). Es una simulación en el suelo, sin desplazamientos ni desniveles reales.
+1. En el menú inicial pulsa **A** en el mando derecho para **Normal** o **X** en el izquierdo para **Escaneo**. Para volver a elegir, cierra y abre la aplicación.
+2. **Normal** arranca en Placas con mesa virtual. A centra el taller. El clic derecho alterna el fondo virtual y la vista de sala. Las mesas de la habitación no se usan en este modo.
+3. En Normal, el clic izquierdo cambia de escenario y reinicia la práctica. La palanca derecha ajusta la altura solo en el escenario de altura. Confirma con grip el arnés y después la conexión. Es una simulación en el suelo.
+4. **Escaneo** inicia la configuración de sala de Quest y trabaja en Placas. Mira hacia la mesa y sigue la guía. La búsqueda depende del acceso espacial y de los objetos que Meta entregue a la aplicación.
 5. Acerca un mando a la máscara, mantén grip y llévala a la cara. Para retirarla usa grip con la mano libre junto al rostro. Con grip toma la antorcha. Centra su punta en la ranura y mantén el gatillo mientras recorres los tramos. Usa grip para cambiar placas.
-6. Al completar el cordón, revisa el resultado en el panel. **B o Y** reinicia las cuatro placas y elimina infracciones. El botón no desequipa la máscara.
+6. Al completar el cordón, revisa el resultado en el panel. Mantener **B + Y** durante 1,5 segundos reinicia las cuatro placas y elimina infracciones. El botón no desequipa la máscara.
 
 ## Usar la mesa de la sala
 
-1. En modo sala y con acceso espacial permitido, mantén X durante 1,2 segundos para solicitar el escaneo de Meta. Marca la superficie y sus límites como **Mesa** y guarda el espacio. Si la sala ya estaba configurada, puedes omitir este paso.
-2. Suelta las herramientas y mira hacia la mesa. Pulsa X brevemente. Si hay varias mesas, se priorizan las cercanas y frente al usuario. Comprueba las dimensiones en el panel y espera el mensaje de colisión activa. Si falta una mesa, se oculta el taller y se abre la guía de tres puntos. Tras el escaneo del sistema, la aplicación reintenta la búsqueda durante unos segundos.
-3. La placa recta cae desde 2,5 cm por encima del tablero. Toma otra placa, la máscara o la antorcha y suelta el grip sobre la superficie. Los objetos se apoyan por gravedad. B/Y restablece los objetos y el progreso.
-4. A vuelve al centrado manual y desconecta la superficie real. X la selecciona otra vez. Al abrir de nuevo, un ancla puede recuperar la ubicación. Pulsa X para volver a vincular la geometría de la sala. Si se mueve el mueble, actualiza el escaneo.
-
-### Medición manual en tres puntos
-
-Con los mandos libres, pulsa X brevemente. Si no hay mesa detectada, usa el punto verde del mando derecho como referencia. Pulsa A sobre el extremo izquierdo del borde cercano, después sobre el extremo derecho y finalmente sobre el borde del fondo. Mantén la misma altura y usa una zona rectangular a tu alcance. La guía admite desde 56 × 31 cm. Un contorno verde muestra el tablero durante ocho segundos. Pulsa X durante la medición para cancelar. La medición utiliza el plano horizontal definido por los tres puntos y guarda las dimensiones junto al ancla si el visor permite persistencia.
-
-El escaneo lo realiza el sistema del visor. La aplicación consulta planos horizontales clasificados como Table. La colisión usa el contorno triangulado y, si falta, el rectángulo del plano. La mesa virtual se desactiva mientras la real está seleccionada. La máscara y la antorcha usan cajas de colisión simplificadas al soltarlas. En Unity, Soldadura → Verificar colisiones de mesa comprueba una placa, un objeto y una caída fuera de los límites.
+1. En **Escaneo** concede acceso espacial y registra la mesa, las puertas y las ventanas en el asistente de Quest. Guarda la habitación. La aplicación consulta planos horizontales y verticales y volúmenes 3D. El visor debe proporcionar las clasificaciones correspondientes. La búsqueda también consulta la sala ya guardada si el asistente no se abre.
+2. Las puertas y ventanas se rotulan sin colisión. Las mesas detectadas tienen superficie de apoyo. El taller se coloca en una mesa priorizando cercanía y dirección de la mirada. La mesa de trabajo usa el contorno del plano o un rectángulo cuando se obtiene un volumen. Comprueba la caída de la placa y suelta un objeto sobre el tablero.
+3. Si falta la mesa aparece la guía manual. Mira perpendicular al borde al comenzar. Lleva el punto verde del mando derecho al centro del borde más cercano. El rectángulo inicial de 100 × 60 cm es una estimación. Ajusta ancho y fondo con la palanca izquierda. **A** fija la mesa y **B** cancela.
+4. Una vez fijada, A sola conserva la mesa. **B + Y** durante 1,5 s reinicia la práctica conservando la mesa. **A + X** durante 2 s libera la mesa. Con la mesa libre, pulsa X para buscar en la sala o mantén X durante 1,2 s para repetir el escaneo.
 
 ## Verificar el seguimiento sin caminar
 
-Con el visor puesto, mira hacia abajo y vuelve a subir la cabeza. El panel debe quedar sobre la mesa y salir del centro de la vista al mirar la placa. Mueve cada mando y comprueba que el marcador acompaña la mano correspondiente. El izquierdo es celeste y el derecho naranja. El registro [Mandos] indica si cada Touch entrega una pose y si su centro está en el campo visual. El grip, el gatillo y el botón de reinicio se consultan por separado en cada dispositivo. Gira la cabeza unos grados y pulsa A una vez. Se desplaza el taller, mientras cámara y mandos comparten el origen de seguimiento. En el registro de Unity, [Vista] indica la inclinación y la posición vertical del panel respecto a la cámara. [Centrado] indica cuándo se aplica la recolocación.
+Con el visor puesto, mira hacia abajo y vuelve a subir la cabeza. El panel debe quedar sobre la mesa y salir del centro de la vista al mirar la placa. Mueve cada mando y comprueba que el marcador acompaña la mano correspondiente. El izquierdo es celeste y el derecho naranja. El registro [Mandos] indica si cada Touch entrega una pose y si su centro está en el campo visual. El grip, el gatillo y el botón de reinicio se consultan por separado en cada dispositivo. En Normal, gira la cabeza unos grados y pulsa A una vez. Se desplaza el taller, mientras cámara y mandos comparten el origen de seguimiento. En el registro de Unity, [Vista] indica la inclinación y la posición vertical del panel respecto a la cámara. [Centrado] indica cuándo se aplica la recolocación.
 
 ## Prueba en PC
 

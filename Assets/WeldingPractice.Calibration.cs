@@ -4,13 +4,13 @@ public sealed partial class WeldingPractice
 {
     private TextMesh prompt;
     private GameObject promptCard, marker;
-    private readonly GameObject[] marks = new GameObject[2];
     private readonly Transform[] outline = new Transform[4];
     private Material hintInk, hintFont;
     private float hidePrompt, hideOutline, retryAt, retryUntil, captureTimeout;
     private int step;
     private readonly System.Collections.Generic.List<Renderer> hidden = new();
-    private Vector3 corner, end;
+    private Vector3 previewForward;
+    private Vector2 previewSize;
     private bool measured;
     private Vector2 measuredSize;
 
@@ -33,12 +33,6 @@ public sealed partial class WeldingPractice
         prompt.GetComponent<MeshRenderer>().sharedMaterial = hintFont;
         marker = Cube("Punta de medición",new Vector3(0,-.065f,.075f),Vector3.one*.027f,Mint,right.Object.transform);
         marker.SetActive(false);
-        for (int i=0;i<2;i++)
-        {
-            marks[i] = Cube("Esquina",Vector3.zero,Vector3.one*.035f,Amber);
-            marks[i].transform.SetParent(null,true);
-            marks[i].SetActive(false);
-        }
         for (int i=0;i<4;i++)
         {
             outline[i] = Cube("Límite de mesa",Vector3.zero,Vector3.one,Mint).transform;
@@ -82,12 +76,12 @@ public sealed partial class WeldingPractice
         hidden.Clear();
         step = 0;
         marker.SetActive(false);
-        foreach (var m in marks) m.SetActive(false);
         hideOutline = 0;
     }
 
     private void StartMeasurement(int count)
     {
+        ShowWorkshop(true);
         EndMeasurement();
         generation++;
         currentAnchor = null;
@@ -102,26 +96,21 @@ public sealed partial class WeldingPractice
         step = 1;
         marker.SetActive(true);
         veil.color = Color.clear;
-        Hint($"Sin mesa entre {count} planos. Usa el punto verde\n1/3   A en esquina cercana izquierda   ·   X cancela",120);
+        previewForward = Vector3.Cross(view.transform.right,Vector3.up);
+        previewSize = new Vector2(1,.6f);
+        Hint("Sin mesa registrada. Ajuste manual",float.PositiveInfinity);
     }
 
-    public static bool Rectangle(Vector3 p,Vector3 q,Vector3 r,out Pose pose,out Vector2 size)
+    public static Pose EdgePose(Vector3 edge,Vector3 direction,Vector2 size)
     {
-        var span = Vector3.ProjectOnPlane(q-p,Vector3.up);
-        var axis = Vector3.Cross(span.normalized,Vector3.up);
-        float length = Vector3.Dot(r-p,axis);
-        size = new Vector2(span.magnitude,length);
-        pose = Pose.identity;
-        if (size.x < .56f || size.y < .31f || size.x > 5 || size.y > 3 ||
-            Mathf.Abs(p.y-q.y)>.12f || Mathf.Abs(p.y-r.y)>.12f) return false;
-        var center = p+(span+axis*length)*.5f;
-        center.y = (p.y+q.y+r.y)/3;
-        pose = new Pose(center,Quaternion.LookRotation(axis));
-        return true;
+        var axis = Vector3.ProjectOnPlane(direction,Vector3.up).normalized;
+        if (axis.sqrMagnitude < .01f) axis = Vector3.forward;
+        return new Pose(edge+axis*size.y*.5f,Quaternion.LookRotation(axis));
     }
 
-    private void CreateMeasuredSurface(Vector2 size)
+    private void CreateMeasuredSurface(Vector2 size,bool detected=false)
     {
+        ShowWorkshop(true);
         ClearSurface();
         measured = true;
         measuredSize = size;
@@ -132,43 +121,39 @@ public sealed partial class WeldingPractice
         virtualTop.enabled = false;
         PrepareTable();
         ShowOutline(size.x,size.y);
-        roomInfo.text = $"Mesa manual   {size.x*100:F0} x {size.y*100:F0} cm";
+        roomInfo.text = $"{(detected ? "Mesa 3D" : "Mesa manual")}   {size.x*100:F0} x {size.y*100:F0} cm";
         Hint(roomInfo.text + "\nColisión activa. Suelta una placa encima.");
     }
 
-    private void MarkPoint()
+    private void Preview(bool accept)
     {
-        if (!marker.activeInHierarchy) { Hint("Pon el mando derecho a la vista y pulsa A",120); return; }
-        var p = marker.transform.position;
+        if (!marker.activeInHierarchy) { prompt.text = "Pon el mando derecho a la vista"; return; }
+        if (UnityEngine.XR.InputDevices.GetDeviceAtXRNode(UnityEngine.XR.XRNode.LeftHand)
+            .TryGetFeatureValue(UnityEngine.XR.CommonUsages.primary2DAxis,out var stick))
+        {
+            float delta = Mathf.Min(.05f,Time.unscaledDeltaTime)*.55f;
+            if (Mathf.Abs(stick.x)>.3f) previewSize.x = Mathf.Clamp(previewSize.x+stick.x*delta,.6f,2.4f);
+            if (Mathf.Abs(stick.y)>.3f) previewSize.y = Mathf.Clamp(previewSize.y+stick.y*delta,.36f,1.4f);
+        }
+        var pose = EdgePose(marker.transform.position,previewForward,previewSize);
+        var c = transform.InverseTransformPoint(pose.position);
+        var x = transform.InverseTransformVector(pose.rotation*Vector3.right*previewSize.x*.5f);
+        var z = transform.InverseTransformVector(pose.rotation*Vector3.forward*previewSize.y*.5f);
+        Edge(0,c-x-z,c+x-z);
+        Edge(1,c+x-z,c+x+z);
+        Edge(2,c+x+z,c-x+z);
+        Edge(3,c-x+z,c-x-z);
+        hideOutline = float.PositiveInfinity;
+        string label = $"{(seenPermission ? "Manual" : "Sin permiso")} · Palanca izq.   {previewSize.x*100:F0} × {previewSize.y*100:F0} cm\nA en centro del borde cercano · B cancela";
+        if (prompt.text != label) prompt.text = label;
+        if (!accept) return;
+        EndMeasurement();
+        centered = true;
+        confirmUntil = 0;
+        Align(pose.position,pose.rotation);
+        CreateMeasuredSurface(previewSize);
         notice.PlayOneShot(bell);
-        if (step == 1)
-        {
-            corner = p;
-            marks[0].transform.position = p;
-            marks[0].SetActive(true);
-            step++;
-            Hint("2/3   Misma altura, borde cercano\nA en la esquina derecha   ·   X cancela",120);
-        }
-        else if (step == 2)
-        {
-            if (Vector3.ProjectOnPlane(p-corner,Vector3.up).magnitude < .56f || Mathf.Abs(p.y-corner.y)>.12f)
-            { Hint("2/3   Marca al menos 56 cm a la derecha\nMantén la altura   ·   X cancela",120); return; }
-            end = p;
-            marks[1].transform.position = p;
-            marks[1].SetActive(true);
-            Edge(0,transform.InverseTransformPoint(corner),transform.InverseTransformPoint(end));
-            hideOutline = float.PositiveInfinity;
-            step++;
-            Hint("3/3   A en el borde del fondo\nMisma altura   ·   X cancela",120);
-        }
-        else if (Rectangle(corner,end,p,out var pose,out var size))
-        {
-            EndMeasurement();
-            Align(pose.position,pose.rotation);
-            CreateMeasuredSurface(size);
-            if (anchors.subsystem != null && anchors.subsystem.running) Save(generation);
-        }
-        else Hint("3/3   Marca el fondo a más de 31 cm\nMisma altura   ·   X cancela",120);
+        if (anchors.subsystem != null && anchors.subsystem.running) Save(generation);
     }
 
     private void TickGuide()
@@ -183,7 +168,7 @@ public sealed partial class WeldingPractice
         if (capturing && Time.unscaledTime > captureTimeout)
         {
             capturing=false;
-            Hint("Quest no abrió el escaneo\nPulsa X para buscar o marcar la mesa",8);
+            SearchSavedRoom();
         }
     }
 }

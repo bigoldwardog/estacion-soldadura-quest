@@ -7,12 +7,61 @@ public sealed partial class WeldingPractice
 {
     private ARSession session;
     private ARPlane selected;
+    private ARBoundingBoxManager boxes;
+    private float resetTime, unlockTime;
+    private bool resetDone;
+
+    private void CheckPracticeReset()
+    {
+        if (!left.ResetDown || !right.ResetDown)
+        {
+            resetTime = 0;
+            resetDone = false;
+            return;
+        }
+        if (resetDone) return;
+        if (resetTime == 0) Hint("B + Y   Mantén 1,5 s para repetir",1.5f);
+        resetTime += Mathf.Min(.1f,Time.unscaledDeltaTime);
+        if (resetTime < 1.5f) return;
+        resetDone = true;
+        ResetPractice();
+        Hint(PhysicalTable ? "Práctica reiniciada. Mesa conservada" : "Práctica reiniciada");
+    }
+
+    private bool CheckTableLock(bool aPressed, bool xPressed)
+    {
+        scanHeld = false;
+        retryUntil = 0;
+        if (!lastA || !lastX)
+        {
+            unlockTime = 0;
+            if (aPressed || xPressed) Hint("Mesa fija. Mantén A + X 2 s para liberar");
+            return aPressed || xPressed;
+        }
+        if (unlockTime == 0) Hint("A + X   Mantén 2 s para liberar la mesa",2);
+        unlockTime += Mathf.Min(.1f,Time.unscaledDeltaTime);
+        if (unlockTime >= 2)
+        {
+            unlockTime = 0;
+            generation++;
+            currentAnchor = null;
+            ClearSurface();
+            PlayerPrefs.DeleteKey(Saved);
+            PlayerPrefs.DeleteKey(Saved+".w");
+            PlayerPrefs.DeleteKey(Saved+".d");
+            PlayerPrefs.Save();
+            roomInfo.text = "X   Buscar mesa";
+            Hint("Mesa liberada. Pulsa X para buscar");
+            notice.PlayOneShot(bell);
+        }
+        return true;
+    }
     private Collider scannedTop;
     private BoxCollider virtualTop;
     private Mesh tableMesh;
     private float xStart, nextTableCheck;
     private bool scanHeld, capturing;
-    private bool PhysicalTable => (measured || selected != null) && scannedTop && scannedTop.enabled && mixed;
+    private bool PhysicalTable => scanMode && (measured || selected != null) && scannedTop && scannedTop.enabled && mixed;
     private Rigidbody maskBody, torchBody;
 
     // Short X chooses a table. Long X explicitly opens the system room setup.
@@ -37,21 +86,36 @@ public sealed partial class WeldingPractice
             Hint(roomInfo.text);
             return false;
         }
-        captureTimeout = Time.unscaledTime + 5;
+        RequestCapture();
+        return false;
+    }
+
+    private void RequestCapture()
+    {
+        pendingCapture = false;
+        retryUntil = 0;
+        captureTimeout = Time.unscaledTime + 6;
         capturing = session.subsystem is MetaOpenXRSessionSubsystem meta && meta.TryRequestSceneCapture();
         roomInfo.text = capturing ? "Marca la mesa y guarda la sala en Quest" : "Configura la sala en Quest y pulsa X";
         Hint(roomInfo.text);
         Debug.Log($"[Mesa] Captura solicitada={capturing}");
-        return false;
+        if (!capturing) SearchSavedRoom();
+    }
+
+    private void SearchSavedRoom()
+    {
+        retryAt = Time.unscaledTime + .5f;
+        retryUntil = retryAt + 5;
+        Hint("Buscando mesas, puertas y ventanas…",6);
     }
 
     private void OnApplicationPause(bool paused)
     {
-        if (paused || !capturing || !planes) return;
+        if (!scanMode || paused || !capturing || !planes) return;
         capturing = false;
         ClearSurface();
-        planes.enabled = false;
-        planes.enabled = seenPermission;
+        planes.enabled = boxes.enabled = false;
+        planes.enabled = boxes.enabled = seenPermission;
         retryAt = Time.unscaledTime + 1;
         retryUntil = retryAt + 5;
         roomInfo.text = "Buscando mesas en la sala";
@@ -136,11 +200,40 @@ public sealed partial class WeldingPractice
             float score = to.magnitude + 2f * (1f - Vector3.Dot(forward,to.normalized));
             if (score < rank) { best = p; rank = score; }
         }
-        Debug.Log($"[Mesa] planos={count} encontrada={best != null}");
+        int volumes = 0;
+        ARBoundingBox furniture = null;
+        foreach (var box in boxes.trackables)
+        {
+            volumes++;
+            if ((box.classifications & BoundingBoxClassifications.Table) == 0 ||
+                box.trackingState == TrackingState.None || box.size.x < .1f || box.size.z < .1f) continue;
+            Vector3 to = Vector3.ProjectOnPlane(box.transform.position-view.transform.position,Vector3.up);
+            float score = to.magnitude + 2f*(1-Vector3.Dot(forward,to.normalized));
+            if (score + .1f < rank) { rank = score; furniture = box; }
+        }
+        Debug.Log($"[Mesa] planos={count} servicio={planes.subsystem?.running} volúmenes={volumes} servicio3D={boxes.subsystem?.running} mesa2D={best!=null} mesa3D={furniture!=null}");
+        if (furniture)
+        {
+            Vector3 acrossBox = Vector3.ProjectOnPlane(furniture.transform.forward,Vector3.up).normalized;
+            Vector3 rightBox = Vector3.Cross(Vector3.up,acrossBox);
+            bool swap = Mathf.Abs(Vector3.Dot(rightBox,forward)) > Mathf.Abs(Vector3.Dot(acrossBox,forward));
+            facing = swap ? rightBox : acrossBox;
+            if (Vector3.Dot(facing,forward)<0) facing = -facing;
+            center = furniture.transform.position + Vector3.up * furniture.size.y * .5f;
+            measuredSize = swap ? new Vector2(furniture.size.z,furniture.size.x) : new Vector2(furniture.size.x,furniture.size.z);
+            measured = true;
+            return true;
+        }
         if (!best)
         {
             roomInfo.text = "Sin mesa. Mantén X para escanear";
-            if (Time.unscaledTime >= retryUntil) StartMeasurement(count);
+            if (retryUntil == 0)
+            {
+                retryAt = Time.unscaledTime + .5f;
+                retryUntil = Time.unscaledTime + 1.5f;
+                Hint("Buscando mesas en la sala…",2);
+            }
+            else if (Time.unscaledTime >= retryUntil) StartMeasurement(count);
             return false;
         }
         ClearSurface();

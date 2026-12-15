@@ -39,6 +39,7 @@ public sealed partial class WeldingPractice
         var keys = UnityEngine.InputSystem.Keyboard.current;
         if (xr ? Pressed(scenario, UnityEngine.XR.XRNode.LeftHand, UnityEngine.XR.CommonUsages.primary2DAxisClick, ref lastScenario) : keys?.hKey.wasPressedThisFrame == true)
         {
+            if (scanMode) { Hint("Escaneo   ·   Práctica de placas"); return; }
             heightMode = !heightMode;
             ResetPractice();
         }

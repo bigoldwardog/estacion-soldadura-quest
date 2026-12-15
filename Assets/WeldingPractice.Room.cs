@@ -9,7 +9,7 @@ using AnchorId = UnityEngine.XR.ARSubsystems.SerializableGuid;
 public sealed partial class WeldingPractice
 {
     const string RoomPermission = "com.oculus.permission.USE_SCENE";
-    const string Saved = "taller.anchor";
+    private string Saved => scanMode ? "taller.scan" : "taller.normal";
     private ARPlaneManager planes;
     private ARAnchorManager anchors;
     private ARCameraManager passthrough;
@@ -58,6 +58,9 @@ public sealed partial class WeldingPractice
         passthrough = view.gameObject.AddComponent<ARCameraManager>();
         anchors = rig.gameObject.AddComponent<ARAnchorManager>();
         planes = rig.gameObject.AddComponent<ARPlaneManager>();
+        planes.requestedDetectionMode = PlaneDetectionMode.Horizontal | PlaneDetectionMode.Vertical;
+        boxes = rig.gameObject.AddComponent<ARBoundingBoxManager>();
+        boxes.enabled = false;
         planes.enabled = false;
         var child = new GameObject("Malla de sala");
         child.transform.SetParent(rig,false);
@@ -71,10 +74,6 @@ public sealed partial class WeldingPractice
         rig.gameObject.SetActive(true);
         BuildCalibration();
         SetMixed(true);
-#if UNITY_ANDROID && !UNITY_EDITOR
-        if (!UnityEngine.Android.Permission.HasUserAuthorizedPermission(RoomPermission))
-            UnityEngine.Android.Permission.RequestUserPermission(RoomPermission);
-#endif
     }
 
     private void SetMixed(bool value)
@@ -86,6 +85,10 @@ public sealed partial class WeldingPractice
         foreach (Transform part in transform)
             if (part.name is "Piso" or "Pared" or "Zócalo" or "Pata" or "Refuerzo" or "Mesa" or "Borde de seguridad")
                 part.GetComponent<Renderer>().enabled = !value;
+        if (!scanMode)
+            foreach (Transform part in transform)
+                if (part.name is "Mesa" or "Borde de seguridad" or "Pata" or "Refuerzo")
+                    part.GetComponent<Renderer>().enabled = true;
         if (seenPermission) roomMesh.enabled = value;
         foreach (var mesh in roomMesh.meshes)
             if (mesh) mesh.GetComponent<Renderer>().enabled = value;
@@ -107,13 +110,37 @@ public sealed partial class WeldingPractice
     private void RoomControls()
     {
         TickGuide();
-        if (Pressed(toggle, UnityEngine.XR.XRNode.RightHand, UnityEngine.XR.CommonUsages.primary2DAxisClick, ref lastStick)) SetMixed(!mixed);
+        if (Pressed(toggle, UnityEngine.XR.XRNode.RightHand, UnityEngine.XR.CommonUsages.primary2DAxisClick, ref lastStick))
+        {
+            if (PhysicalTable) Hint("Mesa bloqueada. A + X durante 2 s para liberar");
+            else if (!scanMode) SetMixed(!mixed);
+        }
         bool manual = Pressed(place, UnityEngine.XR.XRNode.RightHand, UnityEngine.XR.CommonUsages.primaryButton, ref lastA);
-        bool findTable = TableButton(Pressed(scan, UnityEngine.XR.XRNode.LeftHand, UnityEngine.XR.CommonUsages.primaryButton, ref lastX));
+        bool search = Pressed(scan, UnityEngine.XR.XRNode.LeftHand, UnityEngine.XR.CommonUsages.primaryButton, ref lastX);
+        if (PhysicalTable && CheckTableLock(manual,search)) return;
+        if (scanMode)
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (!seenPermission && UnityEngine.Android.Permission.HasUserAuthorizedPermission(RoomPermission))
+            {
+                seenPermission = true;
+                planes.enabled = boxes.enabled = roomMesh.enabled = true;
+            }
+#endif
+            Survey();
+            if (manual && step == 0) { Hint("X   Buscar mesa   ·   Mantén X para escanear"); manual=false; }
+        }
+        bool findTable = scanMode && TableButton(search);
         if (step > 0)
         {
-            if (lastX) { EndMeasurement(); scanHeld = false; Hint("Medición cancelada"); }
-            else if (manual) MarkPoint();
+            right.UpdatePose();
+            left.UpdatePose();
+            if (findTable || right.ResetDown || capturing)
+            {
+                EndMeasurement();
+                if (!capturing) Hint("Ajuste cancelado");
+            }
+            else Preview(manual);
             return;
         }
         if (manual) retryUntil = 0;
@@ -142,7 +169,7 @@ public sealed partial class WeldingPractice
             return;
         }
         float stick = heightStick.ReadValue<Vector2>().y;
-        if (heightMode && !PhysicalTable && !manual && !findTable && free && Mathf.Abs(stick) > .45f)
+        if (!scanMode && heightMode && !PhysicalTable && !manual && !findTable && free && Mathf.Abs(stick) > .45f)
         {
             if (!adjusting) { generation++; currentAnchor = null; triedRestore = true; }
             adjusting = true;
@@ -156,12 +183,12 @@ public sealed partial class WeldingPractice
         {
             adjusting = false;
             roomInfo.text = "Altura ajustada";
-            if (mixed && anchors.subsystem != null && anchors.subsystem.running) Save(generation);
+            if (!scanMode && mixed && anchors.subsystem != null && anchors.subsystem.running) Save(generation);
         }
         if (confirmUntil > 0 && Time.unscaledTime > confirmUntil)
         {
             confirmUntil = 0;
-            roomInfo.text = PhysicalTable ? "Mesa real   ·   Colisión activa" : "X   Mesa   ·   Mantén X para escanear";
+            roomInfo.text = PhysicalTable ? "Mesa real   ·   Colisión activa" : scanMode ? "X   Buscar mesa" : "Normal   ·   A para centrar";
         }
         if (!PhysicalTable && mixed && currentAnchor && currentAnchor.trackingState == TrackingState.Tracking)
         {
@@ -169,14 +196,8 @@ public sealed partial class WeldingPractice
             if (Vector3.Distance(pose.position,WorldCenter) > .004f ||
                 Mathf.Abs(Mathf.DeltaAngle(pose.eulerAngles.y,transform.eulerAngles.y)) > .6f) Align(pose.position,pose.rotation);
         }
-#if UNITY_ANDROID && !UNITY_EDITOR
-        if (!seenPermission && UnityEngine.Android.Permission.HasUserAuthorizedPermission(RoomPermission))
-        {
-            seenPermission = true;
-            planes.enabled = roomMesh.enabled = true;
-        }
-#endif
-        if (mixed && !triedRestore && anchors.subsystem != null && anchors.subsystem.running && Time.unscaledTime - startup > 2)
+
+        if (!scanMode && mixed && !triedRestore && anchors.subsystem != null && anchors.subsystem.running && Time.unscaledTime - startup > 2)
         {
             triedRestore = true;
             if (System.Guid.TryParse(PlayerPrefs.GetString(Saved), out var guid))
@@ -210,7 +231,13 @@ public sealed partial class WeldingPractice
         if (!free) requireRelease = true;
         Align(center, Quaternion.LookRotation(forward));
         Debug.Log($"[Centrado] Aplicado manual={manual} mesa={view.transform.InverseTransformPoint(WorldCenter)}");
-        if (!manual) PrepareTable();
+        if (!manual && measured)
+        {
+            CreateMeasuredSurface(measuredSize,true);
+            if (anchors.subsystem != null && anchors.subsystem.running) Save(generation);
+            return;
+        }
+        if (!manual) { ShowWorkshop(true); PrepareTable(); }
         roomInfo.text = manual ? "Estación centrada" : $"Mesa detectada   {selected.size.x*100:F0} x {selected.size.y*100:F0} cm";
         if (!manual)
         {
@@ -254,7 +281,7 @@ public sealed partial class WeldingPractice
             Align(t.position,t.rotation);
             roomInfo.text = "Posición recuperada   ·   A para centrar";
             Vector2 size = new(PlayerPrefs.GetFloat(Saved+".w"),PlayerPrefs.GetFloat(Saved+".d"));
-            if (size.x >= .56f && size.y >= .31f) CreateMeasuredSurface(size);
+            if (scanMode && size.x >= .56f && size.y >= .31f) CreateMeasuredSurface(size);
         }
         catch (System.Exception e) { Debug.LogWarning(e.Message); }
     }

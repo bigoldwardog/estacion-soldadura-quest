@@ -16,7 +16,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
     {
         public GameObject Object;
         public InputAction Position, Rotation, Tracked, Grip, Trigger, Reset;
-        public bool GripWasDown, ResetWasDown;
+        public bool GripWasDown;
         public Plate HeldPlate;
         public Vector3 GripOffset, LastPosition, ThrowVelocity;
         public Quaternion GripRotation;
@@ -128,6 +128,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
         SetupRoom();
         BuildScenario();
         RefreshFeedback();
+        OpenMenu();
     }
 
     private InputAction Action(string name, string binding)
@@ -245,7 +246,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
         Label("SOLDADURA",new Vector3(0,1.73f,1.153f),.042f,Mint);
         status = Label("",new Vector3(0,1.607f,1.153f),.052f,Color.white);
         progress = Label("",new Vector3(0,1.515f,1.153f),.038f,Mint);
-        Label(xr ? "A   Centrar      X   Mesa      B / Y   Reiniciar" : "M   Máscara     T   Antorcha     R   Reiniciar",
+        controls = Label(xr ? "X   Mesa     B + Y   Repetir     A + X   Liberar" : "M   Máscara     T   Antorcha     R   Reiniciar",
             new Vector3(0,1.218f,1.153f),.031f,new Color(.78f,.88f,.96f));
     }
 
@@ -269,10 +270,13 @@ public sealed partial class WeldingPractice : MonoBehaviour
         if (xr)
         {
             UpdateHead();
+            if (ChoosingMode()) return;
             RoomControls();
+            if (scanMode && step==0 && !PhysicalTable) { ShowWorkshop(false); left.UpdatePose(); right.UpdatePose(); return; }
             if (step > 0) { left.UpdatePose(); right.UpdatePose(); return; }
             ReadHand(left);
             ReadHand(right);
+            CheckPracticeReset();
         }
         else
         {
@@ -380,16 +384,13 @@ public sealed partial class WeldingPractice : MonoBehaviour
                 ReturnMask();
             if (torchHand == hand)
                 PlaceTorchOnTable();
+            hand.ResetDown = false;
             ReleasePlate(hand, Vector3.zero);
             hand.HadTracking = false;
             hand.GripWasDown = false;
             return;
         }
 
-        bool reset = hand.ResetDown;
-        if (reset && !hand.ResetWasDown)
-            ResetPractice();
-        hand.ResetWasDown = reset;
         bool grip = hand.Gripping;
         Transform controller = hand.Object.transform;
         UpdateThrowVelocity(hand, controller.position);
