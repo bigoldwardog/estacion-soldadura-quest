@@ -45,7 +45,8 @@ public sealed partial class WeldingPractice : MonoBehaviour
     private Material veil;
     private TextMesh status, progress;
     private Hand left, right, maskHand, torchHand;
-    private InputAction headPosition, headRotation, headTracked;
+    private bool headReady;
+    private float nextPoseLog;
     private bool xr, maskOn, requireRelease, deskTorch, preferFloor = true;
     private float arcStarted;
     private float flareStarted = float.NegativeInfinity;
@@ -82,9 +83,6 @@ public sealed partial class WeldingPractice : MonoBehaviour
                     subsystem.GetTrackingOriginMode() == TrackingOriginModeFlags.Floor;
             if (!preferFloor)
                 rig.position = Vector3.up * 1.57f;
-            headPosition = Action("Head position", "<XRHMD>/centerEyePosition");
-            headRotation = Action("Head rotation", "<XRHMD>/centerEyeRotation");
-            headTracked = Action("Head tracked", "<XRHMD>/isTracked");
             left = CreateHand("LeftHand");
             right = CreateHand("RightHand");
             Application.onBeforeRender += UpdateHead;
@@ -133,8 +131,19 @@ public sealed partial class WeldingPractice : MonoBehaviour
 
     private void UpdateHead()
     {
-        if (headTracked.ReadValue<float>() > 0.5f)
-            view.transform.SetLocalPositionAndRotation(headPosition.ReadValue<Vector3>(), headRotation.ReadValue<Quaternion>());
+        // OpenXR publishes the center-eye pose independently of the input action isTracked.
+        var hmd = InputDevices.GetDeviceAtXRNode(XRNode.Head);
+        if (!hmd.isValid) hmd = InputDevices.GetDeviceAtXRNode(XRNode.CenterEye);
+        if (!hmd.TryGetFeatureValue(UnityEngine.XR.CommonUsages.centerEyePosition, out var point) &&
+            !hmd.TryGetFeatureValue(UnityEngine.XR.CommonUsages.devicePosition, out point))
+            point = InputTracking.GetLocalPosition(XRNode.CenterEye);
+        if (!hmd.TryGetFeatureValue(UnityEngine.XR.CommonUsages.centerEyeRotation, out var rotation) &&
+            !hmd.TryGetFeatureValue(UnityEngine.XR.CommonUsages.deviceRotation, out rotation))
+            rotation = InputTracking.GetLocalRotation(XRNode.CenterEye);
+        if (Quaternion.Dot(rotation,rotation) < .5f) return;
+        if (!headReady && point == Vector3.zero && rotation == Quaternion.identity) return;
+        headReady = true;
+        view.transform.SetLocalPositionAndRotation(point,rotation);
     }
 
     private void BuildWorkshop()
@@ -163,10 +172,12 @@ public sealed partial class WeldingPractice : MonoBehaviour
         Cube("Carcasa", Vector3.zero, new Vector3(.158f, .174f, .085f), Amber, mask);
         Cube("Ventana", new Vector3(0, .035f, -.047f), new Vector3(.12f, .046f, .012f), charcoal, mask);
         Cube("Mentonera", new Vector3(0, -.075f, -.02f), new Vector3(.132f, .049f, .09f), frame, mask);
+        mask.SetParent(transform,false);
         mask.position = MaskRest;
         mask.rotation = Quaternion.Euler(16, -12, 0);
 
         torch = new GameObject("Antorcha").transform;
+        torch.SetParent(transform,false);
         Cube("Empuñadura", new Vector3(0, 0, .025f), new Vector3(.043f, .039f, .135f), Amber, torch);
         Cube("Cuello", new Vector3(0, -.018f, .105f), new Vector3(.025f, .026f, .044f), charcoal, torch);
         tip = Cube("Boquilla", new Vector3(0, -.050f, .128f), new Vector3(.019f, .057f, .020f), steel, torch).transform;
@@ -400,13 +411,13 @@ public sealed partial class WeldingPractice : MonoBehaviour
     {
         maskHand = null;
         mask.gameObject.SetActive(true);
-        mask.SetPositionAndRotation(MaskRest, Quaternion.Euler(16, -12, 0));
+        mask.SetLocalPositionAndRotation(MaskRest, Quaternion.Euler(16, -12, 0));
     }
 
     private void PlaceTorchOnTable()
     {
         torchHand = null;
-        torch.SetPositionAndRotation(TorchRest, Quaternion.Euler(-10, 30, 0));
+        torch.SetLocalPositionAndRotation(TorchRest, Quaternion.Euler(-10, 30, 0));
     }
 
     private Vector3 ContactPoint()
@@ -556,6 +567,12 @@ public sealed partial class WeldingPractice : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (xr && Time.unscaledTime >= nextPoseLog)
+        {
+            nextPoseLog = Time.unscaledTime + 1;
+            var panel = view.transform.InverseTransformPoint(status.transform.position);
+            Debug.Log($"[Vista] lista={headReady} inclinacion={Mathf.RoundToInt(view.transform.forward.y*100)} panelY={panel.y:F2} mesaY={transform.position.y:F2}");
+        }
         foreach (var row in rows)
         {
             string value = row.text.text;

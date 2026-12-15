@@ -36,11 +36,11 @@ public sealed partial class WeldingPractice
         {
             Transform obj = i < 4 ? plates[i].Body.transform : i == 4 ? mask : torch;
             Vector3 p = obj.position;
-            bool visible = obj.gameObject.activeSelf && IsOverTable(p) && Mathf.Abs(p.y - TableHeight) < .17f;
+            bool visible = obj.gameObject.activeSelf && IsOverTable(p) && Mathf.Abs(p.y - TopY) < .17f;
             var shadow = shadows[i];
             shadow.gameObject.SetActive(visible);
             if (visible)
-                shadow.SetPositionAndRotation(new Vector3(p.x,TableHeight+.002f,p.z),Quaternion.Euler(90,obj.eulerAngles.y,0));
+                shadow.SetPositionAndRotation(new Vector3(p.x,TopY+.002f,p.z),Quaternion.Euler(90,obj.eulerAngles.y,0));
         }
     }
 

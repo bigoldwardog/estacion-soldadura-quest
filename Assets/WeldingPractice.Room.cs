@@ -49,6 +49,8 @@ public sealed partial class WeldingPractice
         var offset = new GameObject("Altura de cámara");
         offset.transform.SetParent(rig,false);
         view.transform.SetParent(offset.transform,false);
+        left.Object.transform.SetParent(offset.transform,false);
+        right.Object.transform.SetParent(offset.transform,false);
         var origin = rig.gameObject.AddComponent<XROrigin>();
         origin.Camera = view;
         origin.CameraFloorOffsetObject = offset;
@@ -111,7 +113,7 @@ public sealed partial class WeldingPractice
             notice.PlayOneShot(bell);
             UnityEngine.XR.InputDevices.GetDeviceAtXRNode(UnityEngine.XR.XRNode.RightHand).SendHapticImpulse(0,.45f,.12f);
         }
-        if (!manual && headTracked.ReadValue<float>() < .5f) return;
+        if (!headReady) return;
         Vector3 forward = Vector3.ProjectOnPlane(view.transform.forward,Vector3.up);
         if (forward.sqrMagnitude < .01f) forward = Vector3.Cross(view.transform.right, Vector3.up);
         forward.Normalize();
@@ -128,9 +130,9 @@ public sealed partial class WeldingPractice
         {
             if (!adjusting) { generation++; currentAnchor = null; triedRestore = true; }
             adjusting = true;
-            float desiredY = Mathf.Clamp(view.transform.position.y - stick * .25f * Time.unscaledDeltaTime,
-                TableHeight + .32f, TableHeight + .87f);
-            rig.position += Vector3.up * (desiredY - view.transform.position.y);
+            float desiredY = Mathf.Clamp(TopY + stick * .25f * Time.unscaledDeltaTime,
+                view.transform.position.y - .87f, view.transform.position.y - .32f);
+            Align(new Vector3(WorldCenter.x, desiredY, WorldCenter.z), transform.rotation);
             roomInfo.text = "Suelta la palanca para fijar la altura";
             return;
         }
@@ -148,8 +150,8 @@ public sealed partial class WeldingPractice
         if (mixed && currentAnchor && currentAnchor.trackingState == TrackingState.Tracking)
         {
             var pose = currentAnchor.transform;
-            if (Vector3.Distance(pose.position,TableCenter) > .004f ||
-                Mathf.Abs(Mathf.DeltaAngle(pose.eulerAngles.y,0)) > .6f) Align(pose.position,pose.rotation);
+            if (Vector3.Distance(pose.position,WorldCenter) > .004f ||
+                Mathf.Abs(Mathf.DeltaAngle(pose.eulerAngles.y,transform.eulerAngles.y)) > .6f) Align(pose.position,pose.rotation);
         }
 #if UNITY_ANDROID && !UNITY_EDITOR
         if (!seenPermission && UnityEngine.Android.Permission.HasUserAuthorizedPermission(RoomPermission))
@@ -197,19 +199,27 @@ public sealed partial class WeldingPractice
         centered = true;
         if (!free) requireRelease = true;
         Align(center, Quaternion.LookRotation(forward));
-        Debug.Log($"[Centrado] Aplicado manual={manual} cabeza={view.transform.position}");
+        Debug.Log($"[Centrado] Aplicado manual={manual} mesa={view.transform.InverseTransformPoint(WorldCenter)}");
         roomInfo.text = manual ? "Estación centrada" : "Mesa seleccionada";
         confirmUntil = Time.unscaledTime + 3;
         if (mixed && anchors.subsystem != null && anchors.subsystem.running) Save(generation);
     }
 
     private static readonly Vector3 TableCenter = new(0, TableHeight, .76f);
+    private Vector3 WorldCenter => transform.TransformPoint(TableCenter);
     private void Align(Vector3 center, Quaternion facing)
     {
-        var delta = Quaternion.Euler(0,-facing.eulerAngles.y,0);
-        rig.SetPositionAndRotation(TableCenter + delta * (rig.position - center), delta * rig.rotation);
-        left.HadTracking = right.HadTracking = false;
-        UpdateHead();
+        // Only move the workshop. The tracking origin stays fixed for both hands and eyes.
+        Quaternion yaw = Quaternion.Euler(0, facing.eulerAngles.y, 0);
+        transform.SetPositionAndRotation(center - yaw * TableCenter, yaw);
+        foreach (var plate in plates)
+        {
+            var body = plate.Body;
+            if (body.isKinematic) continue;
+            body.position = body.transform.position;
+            body.rotation = body.transform.rotation;
+        }
+        Physics.SyncTransforms();
     }
 
     private async void Restore(AnchorId id, int ticket)
@@ -234,7 +244,7 @@ public sealed partial class WeldingPractice
     {
         try
         {
-            var result = await anchors.TryAddAnchorAsync(new Pose(TableCenter,Quaternion.identity));
+            var result = await anchors.TryAddAnchorAsync(new Pose(WorldCenter,transform.rotation));
             if (!this || ticket != generation || !result.status.IsSuccess()) return;
             var saved = await anchors.TrySaveAnchorAsync(result.value);
             if (!this || !saved.status.IsSuccess()) return;

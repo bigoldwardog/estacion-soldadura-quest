@@ -14,6 +14,7 @@ public sealed partial class WeldingPractice
         if (xr) scenario = Action("Escenario", "<XRController>{LeftHand}/thumbstickClicked");
         modeLabel = Label("", new Vector3(.43f,1.731f,1.153f),.029f,Amber);
         rail = new GameObject("Plataforma simulada");
+        rail.transform.SetParent(transform,false);
         for (int side=-1; side<=1; side+=2)
         {
             Cube("Poste",new Vector3(.83f*side,.58f,.7f), new Vector3(.045f,1.16f,.045f),Amber,rail.transform);

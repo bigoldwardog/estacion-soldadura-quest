@@ -157,7 +157,7 @@ public sealed partial class WeldingPractice
         displayedPlate = nearest;
     }
 
-    private static void UpdateHeldPlate(Hand hand, Transform controller, bool grip)
+    private void UpdateHeldPlate(Hand hand, Transform controller, bool grip)
     {
         if (hand.HeldPlate == null)
             return;
@@ -167,7 +167,7 @@ public sealed partial class WeldingPractice
             ReleasePlate(hand, hand.ThrowVelocity);
     }
 
-    private static void ReleasePlate(Hand hand, Vector3 velocity)
+    private void ReleasePlate(Hand hand, Vector3 velocity)
     {
         if (hand.HeldPlate == null)
             return;
@@ -178,10 +178,10 @@ public sealed partial class WeldingPractice
         var body = plate.Body;
         var position = body.transform.position;
         if (velocity.sqrMagnitude < .65f * .65f && IsOverTable(position) &&
-            position.y > TableHeight - .07f && position.y < TableHeight + .17f &&
+            position.y > TopY - .07f && position.y < TopY + .17f &&
             Vector3.Dot(body.transform.up, Vector3.up) > .62f)
         {
-            position.y = TableHeight + PlateSurface + .008f;
+            position.y = TopY + PlateSurface + .008f;
             body.transform.SetPositionAndRotation(position, Quaternion.Euler(0, body.transform.eulerAngles.y, 0));
             velocity = Vector3.zero;
         }
@@ -191,8 +191,11 @@ public sealed partial class WeldingPractice
         body.linearVelocity = velocity;
     }
 
-    private static bool IsOverTable(Vector3 point)
+    private float TopY => transform.position.y + TableHeight;
+
+    private bool IsOverTable(Vector3 point)
     {
+        point = transform.InverseTransformPoint(point);
         return Mathf.Abs(point.x) <= .74f && Mathf.Abs(point.z - .76f) <= .39f;
     }
 
@@ -208,7 +211,7 @@ public sealed partial class WeldingPractice
         {
             Transform surface = plate.Body.transform;
             if (plate.HeldBy != null || !IsOverTable(surface.position) ||
-                Mathf.Abs(surface.position.y - WorkPosition.y) > .038f ||
+                Mathf.Abs(surface.position.y - (TopY + PlateSurface)) > .038f ||
                 Vector3.Dot(surface.up, Vector3.up) < .90f)
                 continue;
             Vector3 local = surface.InverseTransformPoint(point);
@@ -268,13 +271,13 @@ public sealed partial class WeldingPractice
             plate.Body.collisionDetectionMode = CollisionDetectionMode.Discrete;
             plate.Body.isKinematic = true;
         }
-        plate.Body.transform.SetPositionAndRotation(position, rotation);
+        plate.Body.transform.SetLocalPositionAndRotation(position, rotation);
     }
 
     private void RecoverLostPlates()
     {
         foreach (Plate plate in plates)
-            if (plate.HeldBy == null && plate.Body.position.y < -2f)
+            if (plate.HeldBy == null && plate.Body.position.y < transform.position.y - 2f)
                 PlacePlate(plate, plate == plates[0] ? new Vector3(1.02f, .47f, 1.21f) : plate.HomePosition,
                     plate == plates[0] ? Quaternion.Euler(-82, 0, 0) : plate.HomeRotation);
     }
