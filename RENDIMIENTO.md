@@ -35,3 +35,14 @@ Sin arco · 49 muestras, media 79.8 FPS, mínimo 79.8 y máximo 79.8.
 Con arco · pendiente de captura.
 
 Falta comparar con el original en condiciones equivalentes y validar la sesión completa con overlay.
+
+## Quest 2 con el panel actualizado · 15 de diciembre
+
+APK del commit 43c7859, instalado sobre Soldadura XR E4. Frecuencia solicitada y aceptada de 80 Hz. El mínimo acumulado desde el arranque fue 2,3 FPS. El archivo [FPS-Quest2-panel.csv](FPS-Quest2-panel.csv) recoge muestras de la aplicación entre las 15:45:10.020 y las 15:47:02.736 según el reloj del visor. El estado del arco corresponde al último fotograma de cada ventana.
+
+| Estado al muestrear | Muestras | Media FPS | Mínimo FPS | Máximo FPS |
+|---|---:|---:|---:|---:|
+| Sin arco | 94 | 78.8 | 2.3 | 79.8 |
+| Arco activo | 0 | — | — | — |
+
+El mínimo acumulado puede incluir intervalos previos a la captura. Falta una comparación controlada con la aplicación original y con el contador del compositor.
