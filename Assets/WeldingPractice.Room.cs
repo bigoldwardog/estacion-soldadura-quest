@@ -112,7 +112,15 @@ public sealed partial class WeldingPractice
         TickGuide();
         if (Pressed(toggle, UnityEngine.XR.XRNode.RightHand, UnityEngine.XR.CommonUsages.primary2DAxisClick, ref lastStick))
         {
-            if (PhysicalTable) Hint("Mesa bloqueada. A + X durante 2 s para liberar");
+            if (PhysicalTable)
+            {
+                if (torchHand == null)
+                {
+                    PlaceTorchOnTable();
+                    Hint("Pistola a la derecha   ·   Tómala con grip");
+                }
+                else Hint("Ya tienes la pistola en la mano");
+            }
             else if (!scanMode) SetMixed(!mixed);
         }
         bool manual = Pressed(place, UnityEngine.XR.XRNode.RightHand, UnityEngine.XR.CommonUsages.primaryButton, ref lastA);
@@ -197,7 +205,7 @@ public sealed partial class WeldingPractice
         if (confirmUntil > 0 && Time.unscaledTime > confirmUntil)
         {
             confirmUntil = 0;
-            roomInfo.text = PhysicalTable ? "Mesa real   ·   Colisión activa" : scanMode ? "X   Buscar mesa" : "Normal   ·   A para centrar";
+            roomInfo.text = PhysicalTable ? "Mesa real   ·   Colisión activa" : scanMode ? "X   Buscar mesa" : "Clásico   ·   A para centrar";
         }
         if (!PhysicalTable && mixed && currentAnchor && currentAnchor.trackingState == TrackingState.Tracking)
         {

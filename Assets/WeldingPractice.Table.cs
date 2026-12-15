@@ -309,17 +309,43 @@ public sealed partial class WeldingPractice
         body.WakeUp();
     }
 
+    private void CycleWorkPlate()
+    {
+        if (!PhysicalTable) return;
+        if (left.HeldPlate != null || right.HeldPlate != null || torchHand?.Firing == true)
+        {
+            Hint("Suelta la placa y el gatillo para cambiar");
+            return;
+        }
+        int next = (plates.IndexOf(displayedPlate)+1)%plates.Count;
+        LoadWorkPlate(plates[next]);
+        previousPlate = null;
+        previousSegment = -1;
+        Hint($"Placa {next+1} de {plates.Count}   ·   {displayedPlate.Name}");
+        notice.PlayOneShot(bell);
+    }
+
+    private void LoadWorkPlate(Plate active)
+    {
+        // Reuse the three rack slots, preserving each plate's welds and score.
+        int slot = 1;
+        foreach (var plate in plates)
+        {
+            if (plate == active) continue;
+            var home = plates[slot++];
+            PlacePlate(plate,home.HomePosition,home.HomeRotation);
+        }
+        PlacePlate(active,TableCenter + Vector3.up * (PlateSurface + .025f),Quaternion.identity);
+        active.Body.isKinematic = false;
+        active.Body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+        active.Body.WakeUp();
+        displayedPlate = active;
+        Physics.SyncTransforms();
+    }
+
     private void PrepareTable()
     {
-        // Keep the other plates in the rack. Let gravity settle the working plate.
-        foreach (var plate in plates)
-            if (plate != plates[0]) PlacePlate(plate,plate.HomePosition,plate.HomeRotation);
-        var first = plates[0];
-        PlacePlate(first,TableCenter + Vector3.up * (PlateSurface + .025f),Quaternion.identity);
-        first.Body.isKinematic = false;
-        first.Body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-        first.Body.WakeUp();
-        displayedPlate = first;
+        LoadWorkPlate(plates[0]);
         if (!maskOn) ReturnMask();
         PlaceTorchOnTable();
         Physics.SyncTransforms();

@@ -84,11 +84,11 @@ public sealed partial class WeldingPractice
         {
             float y = .016f-.17f*i;
             MenuPanel(y,.93f,.143f,new Color(.052f,.137f,.18f,1),4020);
-            Caption(menuRoot,i==0?"A     NORMAL":"X     MODO LIBRE",y+.025f,.038f,i==0?Mint:Amber);
-            Caption(menuRoot,i==0?"Mesa virtual   /   Practicar con placas":"Escanear la sala y usar mesas reales",y-.027f,.027f,Color.white);
+            Caption(menuRoot,i==0?"A     MODO CLÁSICO":"X     MODO LIBRE",y+.025f,.038f,i==0?Mint:Amber);
+            Caption(menuRoot,i==0?"Mesa virtual con pistola y placas":"Escanear la habitación y usar una mesa real",y-.027f,.027f,Color.white);
         }
         titleInk.mainTexture = prompt.font.material.mainTexture;
-        Debug.Log("[Mesa] Menú listo. A Normal / X Modo libre");
+        Debug.Log("[Mesa] Menú listo. A Clásico / X Modo libre");
     }
 
     private bool ChoosingMode()
@@ -106,16 +106,17 @@ public sealed partial class WeldingPractice
         notice.PlayOneShot(bell);
         ShowWorkshop(true);
         SetMixed(scanMode);
-        Debug.Log("[Mesa] Modo "+(scanMode?"Libre":"Normal"));
+        Debug.Log("[Mesa] Modo "+(scanMode?"Libre":"Clásico"));
         if (!scanMode)
         {
             controls.text = "A   Centrar     B + Y   Repetir";
-            Hint("Normal   ·   A para centrar la mesa virtual");
+            Hint("Clásico   ·   A para centrar la mesa virtual");
             return true;
         }
         ShowWorkshop(false);
         UnityEngine.XR.InputDevices.GetDeviceAtXRNode(UnityEngine.XR.XRNode.LeftHand)
             .SendHapticImpulse(0,.75f,.18f);
+        controls.text = "Clic izq.   Cambiar placa     Clic der.   Traer pistola";
         pendingCapture = true;
         startup = Time.unscaledTime;
         Hint("Modo libre   ·   Iniciando escaneo de sala",8);
