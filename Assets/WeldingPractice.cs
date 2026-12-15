@@ -22,13 +22,41 @@ public sealed partial class WeldingPractice : MonoBehaviour
         public Quaternion GripRotation;
         public bool HadTracking;
 
+        public XRNode Node;
+        public bool Gripping, Firing, ResetDown;
+        public string Source = "sin datos";
         public bool UpdatePose()
         {
-            bool tracked = Tracked.ReadValue<float>() > 0.5f;
+            var device = InputDevices.GetDeviceAtXRNode(Node);
+            bool pos = device.TryGetFeatureValue(UnityEngine.XR.CommonUsages.devicePosition, out var point);
+            bool rot = device.TryGetFeatureValue(UnityEngine.XR.CommonUsages.deviceRotation, out var rotation);
+            bool native = pos && rot && point.sqrMagnitude > .000001f && Quaternion.Dot(rotation, rotation) > .5f;
+            if (!native)
+            {
+                point = Position.ReadValue<Vector3>();
+                rotation = Rotation.ReadValue<Quaternion>();
+            }
+            bool signal = device.TryGetFeatureValue(UnityEngine.XR.CommonUsages.isTracked, out bool isTracked);
+            bool tracked = (native || point.sqrMagnitude > .000001f) && Quaternion.Dot(rotation, rotation) > .5f &&
+                (!signal || isTracked || Tracked.ReadValue<float>() > .5f);
+            Source = !device.isValid && !tracked ? "ausente" : !tracked ? "sin pose" : native ? "XR" : "acción";
             Object.SetActive(tracked);
-            if (tracked)
-                Object.transform.SetLocalPositionAndRotation(Position.ReadValue<Vector3>(), Rotation.ReadValue<Quaternion>());
+            Gripping = tracked && (device.TryGetFeatureValue(UnityEngine.XR.CommonUsages.grip, out float grip) ?
+                grip > .55f : Grip.ReadValue<float>() > .55f);
+            Firing = tracked && (device.TryGetFeatureValue(UnityEngine.XR.CommonUsages.trigger, out float trigger) ?
+                trigger > .6f : Trigger.ReadValue<float>() > .6f);
+            ResetDown = tracked && (device.TryGetFeatureValue(UnityEngine.XR.CommonUsages.secondaryButton, out bool reset) ?
+                reset : Reset.ReadValue<float>() > .5f);
+            if (tracked) Object.transform.SetLocalPositionAndRotation(point, rotation);
             return tracked;
+        }
+
+        public string State(Camera camera)
+        {
+            if (!Object.activeSelf) return Source;
+            var p = camera.WorldToViewportPoint(Object.transform.position);
+            bool visible = p.z > 0 && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1;
+            return $"{Source} enCampo={visible} grip={Gripping} gatillo={Firing}";
         }
     }
 
@@ -114,12 +142,13 @@ public sealed partial class WeldingPractice : MonoBehaviour
     {
         var visual = new GameObject(usage);
         visual.transform.SetParent(rig, false);
-        Cube("Mando", Vector3.zero, new Vector3(.043f, .043f, .10f), new Color(.23f, .37f, .42f), visual.transform);
-        Cube("Indicador", new Vector3(0, .023f, .028f), new Vector3(.024f, .005f, .027f), Mint, visual.transform);
+        Cube("Mando", Vector3.zero, new Vector3(.043f, .043f, .10f), usage == "LeftHand" ? new Color(.15f,.76f,1) : Amber, visual.transform);
+        Cube("Indicador", new Vector3(0, .023f, .028f), new Vector3(.03f, .009f, .038f), Color.white, visual.transform);
         string path = "<XRController>{" + usage + "}/";
         return new Hand
         {
             Object = visual,
+            Node = usage == "LeftHand" ? XRNode.LeftHand : XRNode.RightHand,
             Position = Action(usage + " position", path + "devicePosition"),
             Rotation = Action(usage + " rotation", path + "deviceRotation"),
             Tracked = Action(usage + " tracked", path + "isTracked"),
@@ -260,7 +289,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
 
         ScenarioControls();
         RecoverLostPlates();
-        bool trigger = xr ? torchHand != null && torchHand.Trigger.ReadValue<float>() > .6f :
+        bool trigger = xr ? torchHand != null && torchHand.Firing :
             deskTorch && Mouse.current?.leftButton.isPressed == true;
         if (!trigger)
         {
@@ -353,11 +382,11 @@ public sealed partial class WeldingPractice : MonoBehaviour
             return;
         }
 
-        bool reset = hand.Reset.ReadValue<float>() > .5f;
+        bool reset = hand.ResetDown;
         if (reset && !hand.ResetWasDown)
             ResetPractice();
         hand.ResetWasDown = reset;
-        bool grip = hand.Grip.ReadValue<float>() > .55f;
+        bool grip = hand.Gripping;
         Transform controller = hand.Object.transform;
         UpdateThrowVelocity(hand, controller.position);
         if (grip && !hand.GripWasDown && hand.HeldPlate == null)
@@ -571,6 +600,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
         {
             nextPoseLog = Time.unscaledTime + 1;
             var panel = view.transform.InverseTransformPoint(status.transform.position);
+            Debug.Log($"[Mandos] I={left.State(view)} D={right.State(view)}");
             Debug.Log($"[Vista] lista={headReady} inclinacion={Mathf.RoundToInt(view.transform.forward.y*100)} panelY={panel.y:F2} mesaY={transform.position.y:F2}");
         }
         foreach (var row in rows)

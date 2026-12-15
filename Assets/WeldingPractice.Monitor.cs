@@ -45,7 +45,7 @@ public sealed partial class WeldingPractice
         if (!heightMode || clipped) return;
         var pad = harness ? clipPad : beltPad;
         bool Touch(Hand hand) => hand.HadTracking && hand.HeldPlate == null && hand != torchHand &&
-            hand != maskHand && hand.Grip.ReadValue<float>() > .55f &&
+            hand != maskHand && hand.Gripping &&
             Vector3.Distance(hand.Object.transform.position,pad.transform.position) < .13f;
         if (xr ? Touch(left) || Touch(right) : keys?.eKey.wasPressedThisFrame == true)
         {
