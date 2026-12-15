@@ -128,7 +128,15 @@ public sealed partial class WeldingPractice
             }
 #endif
             Survey();
-            if (manual && step == 0) { Hint("X   Buscar mesa   ·   Mantén X para escanear"); manual=false; }
+            if (manual && step == 0)
+            {
+                if (!capturing && !pendingCapture && !PhysicalTable)
+                {
+                    retryUntil = 0;
+                    StartMeasurement(0);
+                }
+                return;
+            }
         }
         bool findTable = scanMode && TableButton(search);
         if (step > 0)

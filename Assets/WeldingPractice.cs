@@ -626,6 +626,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
     private void OnDestroy()
     {
         Application.onBeforeRender -= UpdateHead;
+        Destroy(titleInk);
         Destroy(hintFont);
         Destroy(hintInk);
         ClearSurface();

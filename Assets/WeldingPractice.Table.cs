@@ -96,7 +96,7 @@ public sealed partial class WeldingPractice
         retryUntil = 0;
         captureTimeout = Time.unscaledTime + 6;
         capturing = session.subsystem is MetaOpenXRSessionSubsystem meta && meta.TryRequestSceneCapture();
-        roomInfo.text = capturing ? "Marca la mesa y guarda la sala en Quest" : "Configura la sala en Quest y pulsa X";
+        roomInfo.text = capturing ? "Marca mesas, puertas y ventanas en Quest" : "Configura la sala en Quest y pulsa X";
         Hint(roomInfo.text);
         Debug.Log($"[Mesa] Captura solicitada={capturing}");
         if (!capturing) SearchSavedRoom();
@@ -106,7 +106,7 @@ public sealed partial class WeldingPractice
     {
         retryAt = Time.unscaledTime + .5f;
         retryUntil = retryAt + 5;
-        Hint("Buscando mesas, puertas y ventanas…",6);
+        Hint("Buscando mesas y límites de la sala…",6);
     }
 
     private void OnApplicationPause(bool paused)
@@ -233,7 +233,12 @@ public sealed partial class WeldingPractice
                 retryUntil = Time.unscaledTime + 1.5f;
                 Hint("Buscando mesas en la sala…",2);
             }
-            else if (Time.unscaledTime >= retryUntil) StartMeasurement(count);
+            else if (Time.unscaledTime >= retryUntil)
+            {
+                Hint("Sin mesa registrada. Buscando…\nA   Ajuste manual   /   Mantén X   Escanear",120);
+                retryAt = Time.unscaledTime + 2;
+                retryUntil = retryAt + 30;
+            }
             return false;
         }
         ClearSurface();

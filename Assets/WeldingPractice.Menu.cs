@@ -36,13 +36,39 @@ public sealed partial class WeldingPractice
         t.fontSize = 80;
         t.characterSize = size*.125f;
         t.color = ink;
-        t.GetComponent<Renderer>().sharedMaterial = t.font.material;
+        var renderer = t.GetComponent<Renderer>();
+        renderer.sharedMaterial = t.font.material;
+        if (parent == menuRoot)
+        {
+            t.font.RequestCharactersInTexture(title,80);
+            renderer.sharedMaterial = titleInk;
+            var bounds = renderer.localBounds;
+            if (bounds.size.x > .001f && bounds.size.y > .001f)
+            {
+                float factor = Mathf.Min(.86f/bounds.size.x,size*1.18f/bounds.size.y);
+                t.transform.localScale = Vector3.one*factor;
+                t.transform.localPosition -= bounds.center*factor;
+            }
+        }
         return t;
+    }
+
+    private Material titleInk;
+    private void MenuPanel(float y,float w,float h,Color tint,int order)
+    {
+        var panel = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        Destroy(panel.GetComponent<Collider>());
+        panel.transform.SetParent(menuRoot,false);
+        panel.transform.localPosition = new Vector3(0,y,0);
+        panel.transform.localScale = new Vector3(w,h,1);
+        panel.GetComponent<Renderer>().sharedMaterial = new Material(hintInk) { color=tint,renderQueue=order };
     }
 
     private void OpenMenu()
     {
         if (!xr) return;
+        passthrough.enabled = false;
+        view.backgroundColor = new Color(.012f,.026f,.048f,1);
         ShowWorkshop(false);
         veil.color = Color.clear;
         promptCard.SetActive(false);
@@ -50,22 +76,25 @@ public sealed partial class WeldingPractice
         menuRoot = new GameObject("Inicio").transform;
         menuRoot.SetParent(view.transform,false);
         menuRoot.localPosition = new Vector3(0,0,1.15f);
-        Cube("Inicio",Vector3.zero,new Vector3(1.06f,.62f,.003f),new Color(.024f,.053f,.087f),menuRoot);
+        titleInk = new Material(Resources.Load<Shader>("MenuText")) { renderQueue=4030 };
+        MenuPanel(0,1.06f,.62f,new Color(.024f,.053f,.087f,1),4010);
         Caption(menuRoot,"TALLER   /   SOLDADURA",.218f,.046f,Color.white);
         Caption(menuRoot,"Elige un modo con los mandos",.14f,.029f,Mint);
         for (int i=0;i<2;i++)
         {
             float y = .016f-.17f*i;
-            Cube("Modo",new Vector3(0,y,-.005f),new Vector3(.93f,.143f,.004f),new Color(.052f,.137f,.18f),menuRoot);
-            Cube("Acento",new Vector3(-.46f,y,-.008f),new Vector3(.009f,.143f,.002f),i==0?Mint:Amber,menuRoot);
-            Caption(menuRoot,i==0?"A     NORMAL":"X     ESCANEO",y+.025f,.038f,i==0?Mint:Amber);
-            Caption(menuRoot,i==0?"Mesa virtual   /   Practicar con placas":"Usar mesas reales y localizar puertas y ventanas",y-.027f,.027f,Color.white);
+            MenuPanel(y,.93f,.143f,new Color(.052f,.137f,.18f,1),4020);
+            Caption(menuRoot,i==0?"A     NORMAL":"X     MODO LIBRE",y+.025f,.038f,i==0?Mint:Amber);
+            Caption(menuRoot,i==0?"Mesa virtual   /   Practicar con placas":"Escanear la sala y usar mesas reales",y-.027f,.027f,Color.white);
         }
+        titleInk.mainTexture = prompt.font.material.mainTexture;
+        Debug.Log("[Mesa] Menú listo. A Normal / X Modo libre");
     }
 
     private bool ChoosingMode()
     {
         if (!menuRoot) return false;
+        if (titleInk.mainTexture != prompt.font.material.mainTexture) titleInk.mainTexture = prompt.font.material.mainTexture;
         if (!headReady) return true;
         bool normal = Pressed(place,UnityEngine.XR.XRNode.RightHand,UnityEngine.XR.CommonUsages.primaryButton,ref lastA);
         bool scanNow = Pressed(scan,UnityEngine.XR.XRNode.LeftHand,UnityEngine.XR.CommonUsages.primaryButton,ref lastX);
@@ -77,7 +106,7 @@ public sealed partial class WeldingPractice
         notice.PlayOneShot(bell);
         ShowWorkshop(true);
         SetMixed(scanMode);
-        Debug.Log("[Mesa] Modo "+(scanMode?"Escaneo":"Normal"));
+        Debug.Log("[Mesa] Modo "+(scanMode?"Libre":"Normal"));
         if (!scanMode)
         {
             controls.text = "A   Centrar     B + Y   Repetir";
@@ -87,7 +116,7 @@ public sealed partial class WeldingPractice
         ShowWorkshop(false);
         pendingCapture = true;
         startup = Time.unscaledTime;
-        Hint("Escaneo   ·   Permite el acceso espacial",8);
+        Hint("Modo libre   ·   Iniciando escaneo de sala",8);
 #if UNITY_ANDROID && !UNITY_EDITOR
         if (!UnityEngine.Android.Permission.HasUserAuthorizedPermission(RoomPermission))
             UnityEngine.Android.Permission.RequestUserPermission(RoomPermission);
@@ -100,7 +129,7 @@ public sealed partial class WeldingPractice
         if (pendingCapture && Time.unscaledTime-startup>10 && (!seenPermission || session.subsystem==null || !session.subsystem.running))
         {
             pendingCapture = false;
-            StartMeasurement(0);
+            Hint("Sin acceso a la sala   ·   A para ajuste manual",120);
             return;
         }
         if (pendingCapture && seenPermission && session.subsystem != null && session.subsystem.running)
@@ -111,14 +140,27 @@ public sealed partial class WeldingPractice
         if (!seenPermission || capturing || Time.unscaledTime < nextSurvey) return;
         nextSurvey = Time.unscaledTime + .6f;
         foreach (var entry in roomTags) if (entry.Value) entry.Value.SetActive(false);
+        foreach (var border in borders.Values) if (border) border.enabled=false;
+        int floors=0,walls=0,doors=0,windows=0;
         foreach (var p in planes.trackables)
         {
             if (p.trackingState == TrackingState.None || p.subsumedBy) continue;
             var flags = p.classifications;
+            if ((flags & PlaneClassifications.Floor)!=0) { floors++; Border(p,Mint); }
+            if ((flags & (PlaneClassifications.WallFace | PlaneClassifications.InnerWallFace | PlaneClassifications.InvisibleWallFace))!=0)
+            { walls++; Border(p,new Color(.2f,.65f,.85f)); }
+            if ((flags & PlaneClassifications.DoorFrame)!=0) { doors++; Border(p,Amber); }
+            if ((flags & PlaneClassifications.WindowFrame)!=0) { windows++; Border(p,Amber); }
             if ((flags & PlaneClassifications.DoorFrame)!=0) Tag(p.transform,p.center,"Puerta");
             else if ((flags & PlaneClassifications.WindowFrame)!=0) Tag(p.transform,p.center,"Ventana");
             else if ((flags & PlaneClassifications.Table)!=0 && p.normal.y>.98f && p!=selected)
                 Tag(p.transform,p.center,"Mesa",p.size,p.transform.rotation);
+        }
+        int summary = System.HashCode.Combine(floors,walls,doors,windows);
+        if (summary!=roomSummary)
+        {
+            roomSummary=summary;
+            Debug.Log($"[Mesa] suelos={floors} paredes={walls} puertas={doors} ventanas={windows}");
         }
         foreach (var box in boxes.trackables)
         {
@@ -126,6 +168,27 @@ public sealed partial class WeldingPractice
             var top = box.transform.position + Vector3.up*box.size.y*.5f;
             Tag(box.transform,top,"Mesa",new Vector2(box.size.x,box.size.z),box.transform.rotation);
         }
+    }
+
+    private int roomSummary;
+    private readonly Dictionary<Transform,LineRenderer> borders = new();
+    private void Border(UnityEngine.XR.ARFoundation.ARPlane plane,Color color)
+    {
+        var path = plane.boundary;
+        if (!path.IsCreated || path.Length<3) return;
+        if (!borders.TryGetValue(plane.transform,out var line) || !line)
+        {
+            line = new GameObject("Límite de sala").AddComponent<LineRenderer>();
+            line.transform.SetParent(plane.transform,false);
+            borders[plane.transform] = line;
+            line.useWorldSpace = false;
+            line.loop = true;
+            line.widthMultiplier = .012f;
+            line.sharedMaterial = Paint(color);
+        }
+        line.enabled = true;
+        line.positionCount = path.Length;
+        for (int i=0;i<path.Length;i++) line.SetPosition(i,new Vector3(path[i].x,.012f,path[i].y));
     }
 
     private void Tag(Transform owner,Vector3 point,string title,Vector2 size=default,Quaternion rotation=default)
