@@ -32,10 +32,11 @@ public sealed partial class WeldingPractice
         clipPad.sharedMaterial = Paint(clipped ? Mint : Amber);
     }
 
+    private bool lastScenario;
     private void ScenarioControls()
     {
         var keys = UnityEngine.InputSystem.Keyboard.current;
-        if (xr ? scenario.WasPressedThisFrame() : keys?.hKey.wasPressedThisFrame == true)
+        if (xr ? Pressed(scenario, UnityEngine.XR.XRNode.LeftHand, UnityEngine.XR.CommonUsages.primary2DAxisClick, ref lastScenario) : keys?.hKey.wasPressedThisFrame == true)
         {
             heightMode = !heightMode;
             ResetPractice();

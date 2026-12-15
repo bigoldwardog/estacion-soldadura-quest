@@ -322,6 +322,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
             status.text = "Recorre la ranura";
         else
             status.text = ready ? "4   Aprieta el gatillo y avanza" : "3   Acerca la punta a la ranura";
+        if (xr && Time.unscaledTime < confirmUntil) status.text = "Posición ajustada";
         status.color = (arcActive && !maskOn) || requireRelease ? Amber : Color.white;
         RefreshFeedback();
         Report(welding);

@@ -88,15 +88,35 @@ public sealed partial class WeldingPractice
         roomInfo.text = value ? "Mira al frente y pulsa A para centrar" : "VR   /   Stick derecho: volver a sala";
     }
 
+    private bool lastA, lastX, lastStick;
+    private static bool Pressed(InputAction action, UnityEngine.XR.XRNode node,
+        UnityEngine.XR.InputFeatureUsage<bool> usage, ref bool previous)
+    {
+        var device = UnityEngine.XR.InputDevices.GetDeviceAtXRNode(node);
+        bool down = action.ReadValue<float>() > .5f ||
+            (device.TryGetFeatureValue(usage, out bool button) && button);
+        bool edge = down && !previous;
+        previous = down;
+        return edge;
+    }
+
     private void RoomControls()
     {
-        if (toggle.WasPressedThisFrame()) SetMixed(!mixed);
-        if (headTracked.ReadValue<float>() < .5f) return;
+        if (Pressed(toggle, UnityEngine.XR.XRNode.RightHand, UnityEngine.XR.CommonUsages.primary2DAxisClick, ref lastStick)) SetMixed(!mixed);
+        bool manual = Pressed(place, UnityEngine.XR.XRNode.RightHand, UnityEngine.XR.CommonUsages.primaryButton, ref lastA);
+        bool findTable = Pressed(scan, UnityEngine.XR.XRNode.LeftHand, UnityEngine.XR.CommonUsages.primaryButton, ref lastX);
+        if (manual)
+        {
+            Debug.Log("[Centrado] A pulsado");
+            notice.PlayOneShot(bell);
+            UnityEngine.XR.InputDevices.GetDeviceAtXRNode(UnityEngine.XR.XRNode.RightHand).SendHapticImpulse(0,.45f,.12f);
+        }
+        if (!manual && headTracked.ReadValue<float>() < .5f) return;
         Vector3 forward = Vector3.ProjectOnPlane(view.transform.forward,Vector3.up);
-        if (forward.sqrMagnitude < .01f) return;
+        if (forward.sqrMagnitude < .01f) forward = Vector3.Cross(view.transform.right, Vector3.up);
         forward.Normalize();
         bool free = torchHand == null && maskHand == null && left.HeldPlate == null && right.HeldPlate == null;
-        if (!centered && free)
+        if (!centered && free && !manual && !findTable)
         {
             Align(view.transform.position + forward * .64f - Vector3.up * .57f, Quaternion.LookRotation(forward));
             centered = true;
@@ -104,7 +124,7 @@ public sealed partial class WeldingPractice
             return;
         }
         float stick = heightStick.ReadValue<Vector2>().y;
-        if (free && Mathf.Abs(stick) > .45f)
+        if (!manual && !findTable && free && Mathf.Abs(stick) > .45f)
         {
             if (!adjusting) { generation++; currentAnchor = null; triedRestore = true; }
             adjusting = true;
@@ -144,9 +164,8 @@ public sealed partial class WeldingPractice
             if (System.Guid.TryParse(PlayerPrefs.GetString(Saved), out var guid))
                 Restore(new AnchorId(guid), generation);
         }
-        bool manual = place.WasPressedThisFrame();
-        if (!manual && !scan.WasPressedThisFrame()) return;
-        if (torchHand != null || maskHand != null || left.HeldPlate != null || right.HeldPlate != null)
+        if (!manual && !findTable) return;
+        if (!manual && !free)
         {
             roomInfo.text = "Suelta los objetos antes de colocar la estación";
             return;
@@ -175,7 +194,10 @@ public sealed partial class WeldingPractice
         triedRestore = true;
         generation++;
         currentAnchor = null;
+        centered = true;
+        if (!free) requireRelease = true;
         Align(center, Quaternion.LookRotation(forward));
+        Debug.Log($"[Centrado] Aplicado manual={manual} cabeza={view.transform.position}");
         roomInfo.text = manual ? "Estación centrada" : "Mesa seleccionada";
         confirmUntil = Time.unscaledTime + 3;
         if (mixed && anchors.subsystem != null && anchors.subsystem.running) Save(generation);
@@ -221,7 +243,7 @@ public sealed partial class WeldingPractice
             currentAnchor = result.value;
             PlayerPrefs.SetString(Saved,saved.value.guid.ToString());
             PlayerPrefs.Save();
-            roomInfo.text = "Posición guardada   ·   A para centrar";
+            if (Time.unscaledTime >= confirmUntil) roomInfo.text = "Posición guardada   ·   A para centrar";
             if (System.Guid.TryParse(old,out var previous) && previous != saved.value.guid)
                 await anchors.TryEraseAnchorAsync(new AnchorId(previous));
         }
