@@ -85,16 +85,29 @@ public sealed partial class WeldingPractice
         RequestCapture();
     }
 
+    private float nextCapture;
     private void RequestCapture()
     {
         pendingCapture = false;
         retryUntil = 0;
+        if (Time.unscaledTime < nextCapture)
+        {
+            SearchSavedRoom();
+            Hint($"Buscando sala guardada…\nNuevo escaneo en {Mathf.CeilToInt(nextCapture-Time.unscaledTime)} s",5);
+            return;
+        }
+        // Debounce the asynchronous system dialog independently of room queries.
+        nextCapture = Time.unscaledTime + 30;
         captureTimeout = Time.unscaledTime + 6;
         capturing = session.subsystem is MetaOpenXRSessionSubsystem meta && meta.TryRequestSceneCapture();
         roomInfo.text = capturing ? "Marca mesas, puertas y ventanas en Quest" : "Configura la sala en Quest y pulsa X";
         Hint(roomInfo.text);
         Debug.Log($"[Mesa] Captura solicitada={capturing}");
-        if (!capturing) SearchSavedRoom();
+        if (!capturing)
+        {
+            SearchSavedRoom();
+            Hint("Quest rechazó el escaneo\nGuarda la sala en Configuración del espacio",7);
+        }
     }
 
     private void SearchSavedRoom()
@@ -106,7 +119,8 @@ public sealed partial class WeldingPractice
 
     private void OnApplicationPause(bool paused)
     {
-        if (!scanMode || paused || !capturing || !planes) return;
+        if (!scanMode || paused || !planes || !seenPermission || step>0) return;
+        if (!capturing && PhysicalTable && !measured) return;
         capturing = false;
         if (!measured) ClearSurface();
         planes.enabled = boxes.enabled = false;
