@@ -117,7 +117,7 @@ public sealed partial class WeldingPractice
         }
         bool manual = Pressed(place, UnityEngine.XR.XRNode.RightHand, UnityEngine.XR.CommonUsages.primaryButton, ref lastA);
         bool search = Pressed(scan, UnityEngine.XR.XRNode.LeftHand, UnityEngine.XR.CommonUsages.primaryButton, ref lastX);
-        if (PhysicalTable && CheckTableLock(manual,search)) return;
+        if (PhysicalTable && CheckTableLock(manual)) return;
         if (scanMode)
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -138,17 +138,18 @@ public sealed partial class WeldingPractice
                 return;
             }
         }
-        bool findTable = scanMode && TableButton(search);
+        if (scanMode) TableButton(search);
+        bool findTable = false;
         if (step > 0)
         {
             right.UpdatePose();
             left.UpdatePose();
-            if (findTable || right.ResetDown || capturing)
+            if (right.ResetDown || capturing)
             {
                 EndMeasurement();
                 if (!capturing) Hint("Ajuste cancelado");
             }
-            else Preview(manual);
+            else if (!scanHeld) Preview(manual);
             return;
         }
         if (manual) retryUntil = 0;

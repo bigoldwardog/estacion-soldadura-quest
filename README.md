@@ -18,7 +18,7 @@ La entrega se instala como **Soldadura XR E4** (cl.taller.soldadurae4). Puede co
 1. En **Modo libre** concede acceso espacial y registra la mesa, las puertas y las ventanas en el asistente de Quest. Guarda la habitación. La aplicación consulta planos horizontales y verticales y volúmenes 3D. El visor debe proporcionar las clasificaciones correspondientes. La búsqueda también consulta la sala ya guardada si el asistente no se abre.
 2. Las puertas y ventanas se rotulan sin colisión. Las mesas detectadas tienen superficie de apoyo. El taller se coloca en una mesa priorizando cercanía y dirección de la mirada. La mesa de trabajo usa el contorno del plano o un rectángulo cuando se obtiene un volumen. Comprueba la caída de la placa y suelta un objeto sobre el tablero.
 3. El visor muestra el contorno del suelo y paredes que devuelve Quest. Si falta una mesa, la búsqueda continúa. Pulsa A para iniciar la guía manual. Mira perpendicular al borde al comenzar. Lleva el punto verde del mando derecho al centro del borde más cercano. El rectángulo inicial de 100 × 60 cm es una estimación. Ajusta ancho y fondo con la palanca izquierda. **A** fija la mesa y **B** cancela.
-4. Una vez fijada, A sola conserva la mesa. **B + Y** durante 1,5 s reinicia la práctica conservando la mesa. **A + X** durante 2 s libera la mesa. Con la mesa libre, pulsa X para buscar en la sala o mantén X durante 1,2 s para repetir el escaneo.
+4. Una vez fijada, A sola conserva la mesa. **B + Y** durante 1,5 s reinicia la práctica conservando la mesa. **A + X** durante 2 s libera la mesa. Pulsa y suelta X para solicitar el escaneo incluso con la mesa manual bloqueada. Si no se encuentra una mesa, se conserva la manual.
 
 ## Verificar el seguimiento sin caminar
 

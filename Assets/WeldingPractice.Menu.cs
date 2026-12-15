@@ -114,6 +114,8 @@ public sealed partial class WeldingPractice
             return true;
         }
         ShowWorkshop(false);
+        UnityEngine.XR.InputDevices.GetDeviceAtXRNode(UnityEngine.XR.XRNode.LeftHand)
+            .SendHapticImpulse(0,.75f,.18f);
         pendingCapture = true;
         startup = Time.unscaledTime;
         Hint("Modo libre   ·   Iniciando escaneo de sala",8);

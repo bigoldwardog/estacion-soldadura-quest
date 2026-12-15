@@ -28,16 +28,16 @@ public sealed partial class WeldingPractice
         Hint(PhysicalTable ? "Práctica reiniciada. Mesa conservada" : "Práctica reiniciada");
     }
 
-    private bool CheckTableLock(bool aPressed, bool xPressed)
+    private bool CheckTableLock(bool aPressed)
     {
-        scanHeld = false;
-        retryUntil = 0;
         if (!lastA || !lastX)
         {
             unlockTime = 0;
-            if (aPressed || xPressed) Hint("Mesa fija. Mantén A + X 2 s para liberar");
-            return aPressed || xPressed;
+            if (aPressed) Hint("Mesa fija. Mantén A + X 2 s para liberar");
+            return aPressed;
         }
+        scanHeld = false;
+        retryUntil = 0;
         if (unlockTime == 0) Hint("A + X   Mantén 2 s para liberar la mesa",2);
         unlockTime += Mathf.Min(.1f,Time.unscaledDeltaTime);
         if (unlockTime >= 2)
@@ -59,35 +59,30 @@ public sealed partial class WeldingPractice
     private Collider scannedTop;
     private BoxCollider virtualTop;
     private Mesh tableMesh;
-    private float xStart, nextTableCheck;
+    private float nextTableCheck;
     private bool scanHeld, capturing;
     private bool PhysicalTable => scanMode && (measured || selected != null) && scannedTop && scannedTop.enabled && mixed;
     private Rigidbody maskBody, torchBody;
 
-    // Short X chooses a table. Long X explicitly opens the system room setup.
-    private bool TableButton(bool pressed)
+    // A + X takes priority. A tap of X alone requests the system scan.
+    private void TableButton(bool pressed)
     {
         if (pressed)
         {
-            retryUntil = 0;
-            xStart = Time.unscaledTime;
-            scanHeld = true;
+            UnityEngine.XR.InputDevices.GetDeviceAtXRNode(UnityEngine.XR.XRNode.LeftHand)
+                .SendHapticImpulse(0,.75f,.18f);
             notice.PlayOneShot(bell);
-            Hint("Suelta X para buscar mesa\nMantén X para abrir el escaneo de Quest");
+            scanHeld = true;
+            Hint("X recibida   ·   Suelta para escanear");
         }
-        if (!scanHeld) return false;
-        if (!lastX) { scanHeld = false; return true; }
-        if (Time.unscaledTime - xStart < 1.2f) return false;
+        if (!scanHeld || lastX) return;
         scanHeld = false;
-        confirmUntil = 0;
-        if (!mixed || !seenPermission)
-        {
-            roomInfo.text = "Activa la sala y permite el acceso espacial";
-            Hint(roomInfo.text);
-            return false;
-        }
+        if (capturing) { Hint("Esperando respuesta de Quest…"); return; }
+        if (!seenPermission) { Hint("Falta permiso espacial de Quest",8); return; }
+        if (torchHand != null || maskHand != null || left.HeldPlate != null || right.HeldPlate != null)
+        { Hint("Suelta los objetos y pulsa X"); return; }
+        if (step>0) EndMeasurement();
         RequestCapture();
-        return false;
     }
 
     private void RequestCapture()
@@ -113,7 +108,7 @@ public sealed partial class WeldingPractice
     {
         if (!scanMode || paused || !capturing || !planes) return;
         capturing = false;
-        ClearSurface();
+        if (!measured) ClearSurface();
         planes.enabled = boxes.enabled = false;
         planes.enabled = boxes.enabled = seenPermission;
         retryAt = Time.unscaledTime + 1;
@@ -226,7 +221,7 @@ public sealed partial class WeldingPractice
         }
         if (!best)
         {
-            roomInfo.text = "Sin mesa. Mantén X para escanear";
+            roomInfo.text = $"Sala   {count} planos   ·   {volumes} volúmenes   ·   Sin mesa detectada";
             if (retryUntil == 0)
             {
                 retryAt = Time.unscaledTime + .5f;
@@ -235,7 +230,9 @@ public sealed partial class WeldingPractice
             }
             else if (Time.unscaledTime >= retryUntil)
             {
-                Hint("Sin mesa registrada. Buscando…\nA   Ajuste manual   /   Mantén X   Escanear",120);
+                Hint($"{count} planos · {volumes} volúmenes · Sin mesa\n" +
+                    (PhysicalTable ? "Mesa conservada   ·   X escanear" : "A   Ajuste manual   /   X   Escanear"),120);
+                if (PhysicalTable) { retryUntil=0; return false; }
                 retryAt = Time.unscaledTime + 2;
                 retryUntil = retryAt + 30;
             }

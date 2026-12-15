@@ -29,7 +29,7 @@ public sealed partial class WeldingPractice
         prompt.fontSize = 72;
         prompt.characterSize = .0025f;
         prompt.color = Color.white;
-        hintFont = new Material(prompt.font.material) { renderQueue=4020 };
+        hintFont = new Material(Resources.Load<Shader>("MenuText")) { mainTexture=prompt.font.material.mainTexture, renderQueue=4030 };
         prompt.GetComponent<MeshRenderer>().sharedMaterial = hintFont;
         marker = Cube("Punta de medición",new Vector3(0,-.065f,.075f),Vector3.one*.027f,Mint,right.Object.transform);
         marker.SetActive(false);
@@ -47,6 +47,10 @@ public sealed partial class WeldingPractice
         promptCard.SetActive(true);
         prompt.gameObject.SetActive(true);
         prompt.text = message;
+        prompt.transform.localScale = Vector3.one;
+        var bounds = prompt.GetComponent<Renderer>().localBounds;
+        float scale = Mathf.Min(.55f/Mathf.Max(.001f,bounds.size.x),.08f/Mathf.Max(.001f,bounds.size.y),1.4f);
+        prompt.transform.localScale = Vector3.one*scale;
         hidePrompt = Time.unscaledTime + seconds;
         Debug.Log("[Mesa] " + message.Replace("\n"," / "));
     }
@@ -145,7 +149,7 @@ public sealed partial class WeldingPractice
         Edge(3,c-x+z,c-x-z);
         hideOutline = float.PositiveInfinity;
         string label = $"{(seenPermission ? "Manual" : "Sin permiso")} · Palanca izq.   {previewSize.x*100:F0} × {previewSize.y*100:F0} cm\nA en centro del borde cercano · B cancela";
-        if (prompt.text != label) prompt.text = label;
+        if (prompt.text != label) { prompt.transform.localScale = Vector3.one; prompt.text = label; }
         if (!accept) return;
         EndMeasurement();
         centered = true;
@@ -158,6 +162,8 @@ public sealed partial class WeldingPractice
 
     private void TickGuide()
     {
+        if (hintFont.mainTexture != prompt.font.material.mainTexture)
+            hintFont.mainTexture = prompt.font.material.mainTexture;
         if (Time.unscaledTime > hidePrompt)
         {
             promptCard.SetActive(false);
