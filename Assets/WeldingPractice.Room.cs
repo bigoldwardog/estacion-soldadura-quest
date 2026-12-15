@@ -69,6 +69,7 @@ public sealed partial class WeldingPractice
         depth = new Material(Resources.Load<Shader>("RoomDepth"));
         template.AddComponent<MeshRenderer>().sharedMaterial = depth;
         rig.gameObject.SetActive(true);
+        BuildCalibration();
         SetMixed(true);
 #if UNITY_ANDROID && !UNITY_EDITOR
         if (!UnityEngine.Android.Permission.HasUserAuthorizedPermission(RoomPermission))
@@ -78,7 +79,7 @@ public sealed partial class WeldingPractice
 
     private void SetMixed(bool value)
     {
-        if (!value) ClearSurface();
+        if (!value) { EndMeasurement(); ClearSurface(); retryUntil = 0; }
         mixed = value;
         passthrough.enabled = value;
         view.backgroundColor = value ? Color.clear : new Color(.07f,.10f,.13f);
@@ -105,9 +106,22 @@ public sealed partial class WeldingPractice
 
     private void RoomControls()
     {
+        TickGuide();
         if (Pressed(toggle, UnityEngine.XR.XRNode.RightHand, UnityEngine.XR.CommonUsages.primary2DAxisClick, ref lastStick)) SetMixed(!mixed);
         bool manual = Pressed(place, UnityEngine.XR.XRNode.RightHand, UnityEngine.XR.CommonUsages.primaryButton, ref lastA);
         bool findTable = TableButton(Pressed(scan, UnityEngine.XR.XRNode.LeftHand, UnityEngine.XR.CommonUsages.primaryButton, ref lastX));
+        if (step > 0)
+        {
+            if (lastX) { EndMeasurement(); scanHeld = false; Hint("Medición cancelada"); }
+            else if (manual) MarkPoint();
+            return;
+        }
+        if (manual) retryUntil = 0;
+        if (retryUntil > 0 && Time.unscaledTime >= retryAt)
+        {
+            findTable = true;
+            retryAt = Time.unscaledTime + .75f;
+        }
         CheckTable();
         if (manual)
         {
@@ -171,7 +185,9 @@ public sealed partial class WeldingPractice
         if (!manual && !findTable) return;
         if (!manual && !free)
         {
+            retryUntil = 0;
             roomInfo.text = "Suelta los objetos antes de colocar la estación";
+            Hint(roomInfo.text);
             return;
         }
         Vector3 center = Vector3.zero;
@@ -180,7 +196,12 @@ public sealed partial class WeldingPractice
             ClearSurface();
             center = view.transform.position + forward * .64f - Vector3.up * .57f;
         }
-        else if (!SelectTable(forward, out center, out forward)) return;
+        else if (!SelectTable(forward, out center, out forward))
+        {
+            if (Time.unscaledTime >= retryUntil) retryUntil = 0;
+            return;
+        }
+        retryUntil = 0;
 
         triedRestore = true;
         generation++;
@@ -191,6 +212,12 @@ public sealed partial class WeldingPractice
         Debug.Log($"[Centrado] Aplicado manual={manual} mesa={view.transform.InverseTransformPoint(WorldCenter)}");
         if (!manual) PrepareTable();
         roomInfo.text = manual ? "Estación centrada" : $"Mesa detectada   {selected.size.x*100:F0} x {selected.size.y*100:F0} cm";
+        if (!manual)
+        {
+            float w = Mathf.Abs(Vector3.Dot(transform.right, selected.transform.right));
+            ShowOutline(w>.5f ? selected.size.x : selected.size.y, w>.5f ? selected.size.y : selected.size.x);
+            Hint(roomInfo.text + "\nColisión activa");
+        }
         confirmUntil = Time.unscaledTime + 3;
         if (mixed && anchors.subsystem != null && anchors.subsystem.running) Save(generation);
     }
@@ -226,6 +253,8 @@ public sealed partial class WeldingPractice
             currentAnchor = loaded.value;
             Align(t.position,t.rotation);
             roomInfo.text = "Posición recuperada   ·   A para centrar";
+            Vector2 size = new(PlayerPrefs.GetFloat(Saved+".w"),PlayerPrefs.GetFloat(Saved+".d"));
+            if (size.x >= .56f && size.y >= .31f) CreateMeasuredSurface(size);
         }
         catch (System.Exception e) { Debug.LogWarning(e.Message); }
     }
@@ -242,6 +271,8 @@ public sealed partial class WeldingPractice
             string old = PlayerPrefs.GetString(Saved);
             currentAnchor = result.value;
             PlayerPrefs.SetString(Saved,saved.value.guid.ToString());
+            PlayerPrefs.SetFloat(Saved+".w",measured ? measuredSize.x : 0);
+            PlayerPrefs.SetFloat(Saved+".d",measured ? measuredSize.y : 0);
             PlayerPrefs.Save();
             if (!PhysicalTable && Time.unscaledTime >= confirmUntil) roomInfo.text = "Posición guardada   ·   A para centrar";
             if (System.Guid.TryParse(old,out var previous) && previous != saved.value.guid)

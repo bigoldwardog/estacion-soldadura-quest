@@ -12,13 +12,20 @@ public sealed partial class WeldingPractice
     private Mesh tableMesh;
     private float xStart, nextTableCheck;
     private bool scanHeld, capturing;
-    private bool PhysicalTable => selected && scannedTop && scannedTop.enabled && mixed;
+    private bool PhysicalTable => (measured || selected != null) && scannedTop && scannedTop.enabled && mixed;
     private Rigidbody maskBody, torchBody;
 
     // Short X chooses a table. Long X explicitly opens the system room setup.
     private bool TableButton(bool pressed)
     {
-        if (pressed) { xStart = Time.unscaledTime; scanHeld = true; }
+        if (pressed)
+        {
+            retryUntil = 0;
+            xStart = Time.unscaledTime;
+            scanHeld = true;
+            notice.PlayOneShot(bell);
+            Hint("Suelta X para buscar mesa\nMantén X para abrir el escaneo de Quest");
+        }
         if (!scanHeld) return false;
         if (!lastX) { scanHeld = false; return true; }
         if (Time.unscaledTime - xStart < 1.2f) return false;
@@ -27,10 +34,13 @@ public sealed partial class WeldingPractice
         if (!mixed || !seenPermission)
         {
             roomInfo.text = "Activa la sala y permite el acceso espacial";
+            Hint(roomInfo.text);
             return false;
         }
+        captureTimeout = Time.unscaledTime + 5;
         capturing = session.subsystem is MetaOpenXRSessionSubsystem meta && meta.TryRequestSceneCapture();
         roomInfo.text = capturing ? "Marca la mesa y guarda la sala en Quest" : "Configura la sala en Quest y pulsa X";
+        Hint(roomInfo.text);
         Debug.Log($"[Mesa] Captura solicitada={capturing}");
         return false;
     }
@@ -42,13 +52,18 @@ public sealed partial class WeldingPractice
         ClearSurface();
         planes.enabled = false;
         planes.enabled = seenPermission;
-        roomInfo.text = "Mira hacia la mesa y pulsa X";
+        retryAt = Time.unscaledTime + 1;
+        retryUntil = retryAt + 5;
+        roomInfo.text = "Buscando mesas en la sala";
+        Hint(roomInfo.text,7);
     }
 
     private void ClearSurface()
     {
         if (selected) selected.boundaryChanged -= BoundaryChanged;
         selected = null;
+        measured = false;
+        hideOutline = 0;
         if (scannedTop) { scannedTop.enabled = false; Destroy(scannedTop.gameObject); }
         scannedTop = null;
         if (tableMesh) Destroy(tableMesh);
@@ -106,6 +121,7 @@ public sealed partial class WeldingPractice
         if (!mixed || !seenPermission)
         {
             roomInfo.text = "Activa la sala y permite el acceso espacial";
+            Hint(roomInfo.text);
             return false;
         }
         ARPlane best = null;
@@ -124,6 +140,7 @@ public sealed partial class WeldingPractice
         if (!best)
         {
             roomInfo.text = "Sin mesa. Mantén X para escanear";
+            if (Time.unscaledTime >= retryUntil) StartMeasurement(count);
             return false;
         }
         ClearSurface();
@@ -141,7 +158,7 @@ public sealed partial class WeldingPractice
 
     private void CheckTable()
     {
-        if (!virtualTop || virtualTop.enabled || Time.unscaledTime < nextTableCheck) return;
+        if (measured || !virtualTop || virtualTop.enabled || Time.unscaledTime < nextTableCheck) return;
         nextTableCheck = Time.unscaledTime + .5f;
         if (!selected || !scannedTop || selected.trackingState == TrackingState.None || !selected.gameObject.activeInHierarchy)
         {

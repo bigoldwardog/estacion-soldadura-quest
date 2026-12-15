@@ -16,9 +16,13 @@ La entrega se instala como **Soldadura XR E4** (cl.taller.soldadurae4). Puede co
 ## Usar la mesa de la sala
 
 1. En modo sala y con acceso espacial permitido, mantén X durante 1,2 segundos para solicitar el escaneo de Meta. Marca la superficie y sus límites como **Mesa** y guarda el espacio. Si la sala ya estaba configurada, puedes omitir este paso.
-2. Suelta las herramientas y mira hacia la mesa. Pulsa X brevemente. Si hay varias mesas, se priorizan las cercanas y frente al usuario. Comprueba las dimensiones en el panel y espera el mensaje de colisión activa. Si faltan planos, revisa la configuración de espacio en el visor y vuelve a pulsar X.
+2. Suelta las herramientas y mira hacia la mesa. Pulsa X brevemente. Si hay varias mesas, se priorizan las cercanas y frente al usuario. Comprueba las dimensiones en el panel y espera el mensaje de colisión activa. Si falta una mesa, se oculta el taller y se abre la guía de tres puntos. Tras el escaneo del sistema, la aplicación reintenta la búsqueda durante unos segundos.
 3. La placa recta cae desde 2,5 cm por encima del tablero. Toma otra placa, la máscara o la antorcha y suelta el grip sobre la superficie. Los objetos se apoyan por gravedad. B/Y restablece los objetos y el progreso.
 4. A vuelve al centrado manual y desconecta la superficie real. X la selecciona otra vez. Al abrir de nuevo, un ancla puede recuperar la ubicación. Pulsa X para volver a vincular la geometría de la sala. Si se mueve el mueble, actualiza el escaneo.
+
+### Medición manual en tres puntos
+
+Con los mandos libres, pulsa X brevemente. Si no hay mesa detectada, usa el punto verde del mando derecho como referencia. Pulsa A sobre el extremo izquierdo del borde cercano, después sobre el extremo derecho y finalmente sobre el borde del fondo. Mantén la misma altura y usa una zona rectangular a tu alcance. La guía admite desde 56 × 31 cm. Un contorno verde muestra el tablero durante ocho segundos. Pulsa X durante la medición para cancelar. La medición utiliza el plano horizontal definido por los tres puntos y guarda las dimensiones junto al ancla si el visor permite persistencia.
 
 El escaneo lo realiza el sistema del visor. La aplicación consulta planos horizontales clasificados como Table. La colisión usa el contorno triangulado y, si falta, el rectángulo del plano. La mesa virtual se desactiva mientras la real está seleccionada. La máscara y la antorcha usan cajas de colisión simplificadas al soltarlas. En Unity, Soldadura → Verificar colisiones de mesa comprueba una placa, un objeto y una caída fuera de los límites.
 

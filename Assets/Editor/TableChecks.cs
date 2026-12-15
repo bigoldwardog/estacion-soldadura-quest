@@ -18,6 +18,18 @@ public static class TableChecks
     {
         if (Object.FindObjectsByType<Rigidbody>(FindObjectsSortMode.None).Length > 0)
             throw new System.InvalidOperationException("Para ejecutar la prueba abre una escena vacía.");
+        var q = Quaternion.Euler(0,37,0);
+        var p = new Vector3(.4f,.83f,-1);
+        var right = p + q * Vector3.right * 1.2f;
+        var back = p + q * Vector3.forward * .7f;
+        if (!WeldingPractice.Rectangle(p,right,back,out var pose,out var size) ||
+            Vector3.Distance(pose.position,(right+back)/2)>.001f || Quaternion.Angle(pose.rotation,q)>.1f ||
+            Vector2.Distance(size,new Vector2(1.2f,.7f))>.001f ||
+            WeldingPractice.Rectangle(p,p,back,out _,out _) ||
+            WeldingPractice.Rectangle(p,right,back+Vector3.up,out _,out _) ||
+            WeldingPractice.Rectangle(p,right,2*p-back,out _,out _))
+            throw new System.Exception("Medición de mesa incorrecta");
+        Debug.Log("[EnsayoMesa] Tres puntos y rechazos correctos");
         foreach (bool useBoundary in new[] {true,false})
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Additive);
@@ -35,12 +47,12 @@ public static class TableChecks
                 top.transform.SetPositionAndRotation(new Vector3(1,.83f,-1),Quaternion.Euler(0,37,0));
                 var collider = WeldingPractice.AddTableCollider(top,mesh,useBoundary ? outline : default,Vector2.zero,new Vector2(1.2f,.7f));
                 if ((collider is MeshCollider) != useBoundary) throw new System.Exception("Tipo de colisión incorrecto");
-                Rigidbody Drop(float x,Vector3 size)
+                Rigidbody Drop(float x,Vector3 dimensions)
                 {
                     var go = new GameObject("Prueba");
                     SceneManager.MoveGameObjectToScene(go,scene);
                     go.transform.SetPositionAndRotation(top.transform.TransformPoint(x,.2f,0),top.transform.rotation);
-                    go.AddComponent<BoxCollider>().size = size;
+                    go.AddComponent<BoxCollider>().size = dimensions;
                     return go.AddComponent<Rigidbody>();
                 }
                 var plate = Drop(0,new Vector3(.56f,.024f,.29f));

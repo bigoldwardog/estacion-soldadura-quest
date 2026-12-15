@@ -270,6 +270,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
         {
             UpdateHead();
             RoomControls();
+            if (step > 0) { left.UpdatePose(); right.UpdatePose(); return; }
             ReadHand(left);
             ReadHand(right);
         }
@@ -624,6 +625,8 @@ public sealed partial class WeldingPractice : MonoBehaviour
     private void OnDestroy()
     {
         Application.onBeforeRender -= UpdateHead;
+        Destroy(hintFont);
+        Destroy(hintInk);
         ClearSurface();
         Destroy(shadowInk);
         Destroy(depth);
