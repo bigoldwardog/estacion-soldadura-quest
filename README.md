@@ -7,11 +7,20 @@ La entrega se instala como **Soldadura XR E4** (cl.taller.soldadurae4). Puede co
 ## Inicio en Quest
 
 1. Con el área despejada, inicia la aplicación y concede acceso a los datos de la sala si quieres usar superficies. El panel muestra los controles y el contador de FPS.
-2. Mira al frente al iniciar. La estación aparece centrada a 64 cm y el tablero queda 57 cm por debajo de los ojos. Pulsa **A** en el mando derecho para centrar la estación según la mirada, incluso con un objeto en la mano. Una pulsación genera un tono, un impulso y el aviso «Posición ajustada». Si sujetas algo, suelta el gatillo antes de volver a soldar. Mueve la palanca derecha hacia arriba o abajo para ajustar la altura y suéltala para fijarla. **X** busca la mesa detectada más cercana. Comprueba la alineación física antes de empezar.
+2. Mira al frente al iniciar. La estación aparece centrada a 64 cm y el tablero queda 57 cm por debajo de los ojos. Pulsa **A** en el mando derecho para centrar la estación según la mirada, incluso con un objeto en la mano. Una pulsación genera un tono, un impulso y el aviso «Posición ajustada». Si sujetas algo, suelta el gatillo antes de volver a soldar. El escenario inicial **Placas** tiene desactivado el ajuste de altura. En el escenario de altura la palanca derecha lo conserva solo mientras no se use una mesa escaneada.
 3. Cuando la plataforma admita guardar el ancla, el panel lo indicará. Al volver a abrir, espera a la recuperación. Si no se localiza, utiliza A. Pulsa el stick derecho para alternar entre sala y taller virtual.
 4. Pulsa el stick izquierdo para cambiar de escenario. Se reinicia la práctica. En altura, confirma con grip el bloque izquierdo (arnés) y luego el derecho (conexión). Es una simulación en el suelo, sin desplazamientos ni desniveles reales.
 5. Acerca un mando a la máscara, mantén grip y llévala a la cara. Para retirarla usa grip con la mano libre junto al rostro. Con grip toma la antorcha. Centra su punta en la ranura y mantén el gatillo mientras recorres los tramos. Usa grip para cambiar placas.
 6. Al completar el cordón, revisa el resultado en el panel. **B o Y** reinicia las cuatro placas y elimina infracciones. El botón no desequipa la máscara.
+
+## Usar la mesa de la sala
+
+1. En modo sala y con acceso espacial permitido, mantén X durante 1,2 segundos para solicitar el escaneo de Meta. Marca la superficie y sus límites como **Mesa** y guarda el espacio. Si la sala ya estaba configurada, puedes omitir este paso.
+2. Suelta las herramientas y mira hacia la mesa. Pulsa X brevemente. Si hay varias mesas, se priorizan las cercanas y frente al usuario. Comprueba las dimensiones en el panel y espera el mensaje de colisión activa. Si faltan planos, revisa la configuración de espacio en el visor y vuelve a pulsar X.
+3. La placa recta cae desde 2,5 cm por encima del tablero. Toma otra placa, la máscara o la antorcha y suelta el grip sobre la superficie. Los objetos se apoyan por gravedad. B/Y restablece los objetos y el progreso.
+4. A vuelve al centrado manual y desconecta la superficie real. X la selecciona otra vez. Al abrir de nuevo, un ancla puede recuperar la ubicación. Pulsa X para volver a vincular la geometría de la sala. Si se mueve el mueble, actualiza el escaneo.
+
+El escaneo lo realiza el sistema del visor. La aplicación consulta planos horizontales clasificados como Table. La colisión usa el contorno triangulado y, si falta, el rectángulo del plano. La mesa virtual se desactiva mientras la real está seleccionada. La máscara y la antorcha usan cajas de colisión simplificadas al soltarlas. En Unity, Soldadura → Verificar colisiones de mesa comprueba una placa, un objeto y una caída fuera de los límites.
 
 ## Verificar el seguimiento sin caminar
 

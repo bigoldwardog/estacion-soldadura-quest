@@ -28,7 +28,7 @@ public sealed partial class WeldingPractice
     private void UpdateScenario()
     {
         rail.SetActive(heightMode);
-        modeLabel.text = heightMode ? "ALTURA" : xr ? "L3: ALTURA" : "H: ALTURA";
+        modeLabel.text = heightMode ? "ALTURA" : "PLACAS";
         beltPad.sharedMaterial = Paint(harness ? Mint : Amber);
         clipPad.sharedMaterial = Paint(clipped ? Mint : Amber);
     }
@@ -121,7 +121,7 @@ public sealed partial class WeldingPractice
                 !maskOn ? "Máscara a la izquierda" : "Placa en el centro";
             verdict.text = !maskOn ? "Mantén el botón lateral" : "Sigue la línea de color";
             verdict.color = Mint;
-            guidance.text = xr ? "Palanca derecha: altura    ·    Pulsa para cambiar vista" : "H cambia de escenario";
+            guidance.text = xr ? (heightMode ? "Palanca derecha: altura" : "X   Buscar mesa     ·     Mantén X para escanear") : "H cambia de escenario";
             return;
         }
         measures.text = done ?

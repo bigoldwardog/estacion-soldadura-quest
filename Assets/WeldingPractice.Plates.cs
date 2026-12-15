@@ -195,6 +195,7 @@ public sealed partial class WeldingPractice
 
     private bool IsOverTable(Vector3 point)
     {
+        if (PhysicalTable) return Supports(point);
         point = transform.InverseTransformPoint(point);
         return Mathf.Abs(point.x) <= .74f && Mathf.Abs(point.z - .76f) <= .39f;
     }
@@ -277,7 +278,7 @@ public sealed partial class WeldingPractice
     private void RecoverLostPlates()
     {
         foreach (Plate plate in plates)
-            if (plate.HeldBy == null && plate.Body.position.y < transform.position.y - 2f)
+            if (plate.HeldBy == null && plate.Body.position.y < TopY - .65f)
                 PlacePlate(plate, plate == plates[0] ? new Vector3(1.02f, .47f, 1.21f) : plate.HomePosition,
                     plate == plates[0] ? Quaternion.Euler(-82, 0, 0) : plate.HomeRotation);
     }
@@ -302,6 +303,8 @@ public sealed partial class WeldingPractice
 
     private void ResetPractice()
     {
+        if (torchHand == null) PlaceTorchOnTable();
+        if (!maskOn && maskHand == null) ReturnMask();
         requireRelease = true;
         harness = clipped = blocked = false;
         unprotected = 0;
@@ -323,5 +326,6 @@ public sealed partial class WeldingPractice
             PlacePlate(plate, plate.HomePosition, plate.HomeRotation);
         }
         displayedPlate = plates[0];
+        if (PhysicalTable) PrepareTable();
     }
 }

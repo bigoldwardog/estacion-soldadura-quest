@@ -184,7 +184,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
         Cube("Piso", new Vector3(0, -.065f, .75f), new Vector3(11, .12f, 11), navy, solid: true);
         Cube("Pared", new Vector3(0, 1.6f, 2.45f), new Vector3(8, 3.2f, .12f), new Color(.16f, .24f, .28f), solid: true);
         Cube("Zócalo", new Vector3(0, .18f, 2.37f), new Vector3(8, .36f, .06f), frame);
-        Cube("Mesa", new Vector3(0, .93f, .76f), new Vector3(1.48f, .10f, .78f), frame, solid: true);
+        virtualTop = Cube("Mesa", new Vector3(0, .93f, .76f), new Vector3(1.48f, .10f, .78f), frame, solid: true).GetComponent<BoxCollider>();
         foreach (float x in new[] { -.64f, .64f })
         {
             foreach (float z in new[] { .44f, 1.08f })
@@ -202,6 +202,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
         Cube("Ventana", new Vector3(0, .035f, -.047f), new Vector3(.12f, .046f, .012f), charcoal, mask);
         Cube("Mentonera", new Vector3(0, -.075f, -.02f), new Vector3(.132f, .049f, .09f), frame, mask);
         mask.SetParent(transform,false);
+        maskBody = MakeTool(mask,new Vector3(.16f,.18f,.10f),Vector3.zero);
         mask.position = MaskRest;
         mask.rotation = Quaternion.Euler(16, -12, 0);
 
@@ -210,6 +211,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
         Cube("Empuñadura", new Vector3(0, 0, .025f), new Vector3(.043f, .039f, .135f), Amber, torch);
         Cube("Cuello", new Vector3(0, -.018f, .105f), new Vector3(.025f, .026f, .044f), charcoal, torch);
         tip = Cube("Boquilla", new Vector3(0, -.050f, .128f), new Vector3(.019f, .057f, .020f), steel, torch).transform;
+        torchBody = MakeTool(torch,new Vector3(.044f,.10f,.19f),new Vector3(0,-.03f,.05f));
         PlaceTorchOnTable();
 
         arc = Cube("Arco", Vector3.zero, Vector3.one * .023f, new Color(1, .81f, .49f));
@@ -289,6 +291,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
 
         ScenarioControls();
         RecoverLostPlates();
+        RecoverTools();
         bool trigger = xr ? torchHand != null && torchHand.Firing :
             deskTorch && Mouse.current?.leftButton.isPressed == true;
         if (!trigger)
@@ -393,10 +396,10 @@ public sealed partial class WeldingPractice : MonoBehaviour
         {
             if (!maskOn && maskHand == null && torchHand != hand &&
                 Vector3.Distance(controller.position, mask.position) < .19f)
-                maskHand = hand;
+            { ToolPhysics(maskBody,false); maskHand = hand; }
             else if (torchHand == null && maskHand != hand &&
                 Vector3.Distance(controller.position, torch.position) < .19f)
-                torchHand = hand;
+            { ToolPhysics(torchBody,false); torchHand = hand; }
             else if (maskOn && torchHand != hand &&
                 Vector3.Distance(controller.position, view.transform.position + view.transform.forward * .15f) < .20f)
                 EquipMask(false);
@@ -406,8 +409,8 @@ public sealed partial class WeldingPractice : MonoBehaviour
 
         if (maskHand == hand)
         {
-            if (!grip)
-                ReturnMask();
+            if (!grip && PhysicalTable) { maskHand = null; ToolPhysics(maskBody,true); }
+            else if (!grip) ReturnMask();
             else if (Vector3.Distance(controller.position, view.transform.position + view.transform.forward * .13f) < .18f)
                 EquipMask(true);
             else
@@ -417,8 +420,8 @@ public sealed partial class WeldingPractice : MonoBehaviour
         {
             if (grip)
                 torch.SetPositionAndRotation(controller.position, controller.rotation);
-            else
-                PlaceTorchOnTable();
+            else if (PhysicalTable) { torchHand = null; ToolPhysics(torchBody,true); }
+            else PlaceTorchOnTable();
         }
         UpdateHeldPlate(hand, controller, grip);
         hand.GripWasDown = grip;
@@ -438,6 +441,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
 
     private void ReturnMask()
     {
+        ToolPhysics(maskBody,false);
         maskHand = null;
         mask.gameObject.SetActive(true);
         mask.SetLocalPositionAndRotation(MaskRest, Quaternion.Euler(16, -12, 0));
@@ -445,6 +449,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
 
     private void PlaceTorchOnTable()
     {
+        ToolPhysics(torchBody,false);
         torchHand = null;
         torch.SetLocalPositionAndRotation(TorchRest, Quaternion.Euler(-10, 30, 0));
     }
@@ -619,6 +624,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
     private void OnDestroy()
     {
         Application.onBeforeRender -= UpdateHead;
+        ClearSurface();
         Destroy(shadowInk);
         Destroy(depth);
         Destroy(sparkSound);

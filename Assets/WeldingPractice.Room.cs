@@ -44,7 +44,7 @@ public sealed partial class WeldingPractice
         toggle = Action("Modo", "<XRController>{RightHand}/thumbstickClicked");
         roomInfo = Label("", new Vector3(0,1.84f,1.153f), .034f, Color.white);
         Cube("Estado sala", new Vector3(0,1.84f,1.19f), new Vector3(1.32f,.095f,.035f), new Color(.08f,.13f,.16f));
-        new GameObject("Sesión XR").AddComponent<ARSession>();
+        session = new GameObject("Sesión XR").AddComponent<ARSession>();
         rig.gameObject.SetActive(false);
         var offset = new GameObject("Altura de cámara");
         offset.transform.SetParent(rig,false);
@@ -78,6 +78,7 @@ public sealed partial class WeldingPractice
 
     private void SetMixed(bool value)
     {
+        if (!value) ClearSurface();
         mixed = value;
         passthrough.enabled = value;
         view.backgroundColor = value ? Color.clear : new Color(.07f,.10f,.13f);
@@ -106,7 +107,8 @@ public sealed partial class WeldingPractice
     {
         if (Pressed(toggle, UnityEngine.XR.XRNode.RightHand, UnityEngine.XR.CommonUsages.primary2DAxisClick, ref lastStick)) SetMixed(!mixed);
         bool manual = Pressed(place, UnityEngine.XR.XRNode.RightHand, UnityEngine.XR.CommonUsages.primaryButton, ref lastA);
-        bool findTable = Pressed(scan, UnityEngine.XR.XRNode.LeftHand, UnityEngine.XR.CommonUsages.primaryButton, ref lastX);
+        bool findTable = TableButton(Pressed(scan, UnityEngine.XR.XRNode.LeftHand, UnityEngine.XR.CommonUsages.primaryButton, ref lastX));
+        CheckTable();
         if (manual)
         {
             Debug.Log("[Centrado] A pulsado");
@@ -126,7 +128,7 @@ public sealed partial class WeldingPractice
             return;
         }
         float stick = heightStick.ReadValue<Vector2>().y;
-        if (!manual && !findTable && free && Mathf.Abs(stick) > .45f)
+        if (heightMode && !PhysicalTable && !manual && !findTable && free && Mathf.Abs(stick) > .45f)
         {
             if (!adjusting) { generation++; currentAnchor = null; triedRestore = true; }
             adjusting = true;
@@ -145,9 +147,9 @@ public sealed partial class WeldingPractice
         if (confirmUntil > 0 && Time.unscaledTime > confirmUntil)
         {
             confirmUntil = 0;
-            roomInfo.text = "A   Centrar frente a ti   ·   X   Buscar mesa";
+            roomInfo.text = PhysicalTable ? "Mesa real   ·   Colisión activa" : "X   Mesa   ·   Mantén X para escanear";
         }
-        if (mixed && currentAnchor && currentAnchor.trackingState == TrackingState.Tracking)
+        if (!PhysicalTable && mixed && currentAnchor && currentAnchor.trackingState == TrackingState.Tracking)
         {
             var pose = currentAnchor.transform;
             if (Vector3.Distance(pose.position,WorldCenter) > .004f ||
@@ -175,23 +177,10 @@ public sealed partial class WeldingPractice
         Vector3 center = Vector3.zero;
         if (manual)
         {
+            ClearSurface();
             center = view.transform.position + forward * .64f - Vector3.up * .57f;
         }
-        else
-        {
-            float best = float.PositiveInfinity;
-            foreach (var plane in planes.trackables)
-            {
-                if ((plane.classifications & PlaneClassifications.Table) == 0 || plane.normal.y < .9f) continue;
-                float d = Vector3.Distance(plane.center,view.transform.position);
-                if (d < best) { best = d; center = plane.center; }
-            }
-            if (float.IsInfinity(best))
-            {
-                roomInfo.text = "Sin mesa detectada. Pulsa A para centrar";
-                return;
-            }
-        }
+        else if (!SelectTable(forward, out center, out forward)) return;
 
         triedRestore = true;
         generation++;
@@ -200,7 +189,8 @@ public sealed partial class WeldingPractice
         if (!free) requireRelease = true;
         Align(center, Quaternion.LookRotation(forward));
         Debug.Log($"[Centrado] Aplicado manual={manual} mesa={view.transform.InverseTransformPoint(WorldCenter)}");
-        roomInfo.text = manual ? "Estación centrada" : "Mesa seleccionada";
+        if (!manual) PrepareTable();
+        roomInfo.text = manual ? "Estación centrada" : $"Mesa detectada   {selected.size.x*100:F0} x {selected.size.y*100:F0} cm";
         confirmUntil = Time.unscaledTime + 3;
         if (mixed && anchors.subsystem != null && anchors.subsystem.running) Save(generation);
     }
@@ -253,7 +243,7 @@ public sealed partial class WeldingPractice
             currentAnchor = result.value;
             PlayerPrefs.SetString(Saved,saved.value.guid.ToString());
             PlayerPrefs.Save();
-            if (Time.unscaledTime >= confirmUntil) roomInfo.text = "Posición guardada   ·   A para centrar";
+            if (!PhysicalTable && Time.unscaledTime >= confirmUntil) roomInfo.text = "Posición guardada   ·   A para centrar";
             if (System.Guid.TryParse(old,out var previous) && previous != saved.value.guid)
                 await anchors.TryEraseAnchorAsync(new AnchorId(previous));
         }

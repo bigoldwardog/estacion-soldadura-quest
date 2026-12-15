@@ -46,3 +46,7 @@ APK del commit 43c7859, instalado sobre Soldadura XR E4. Frecuencia solicitada y
 | Arco activo | 0 | — | — | — |
 
 El mínimo acumulado puede incluir intervalos previos a la captura. Falta una comparación controlada con la aplicación original y con el contador del compositor.
+
+## Prueba de colisión en Unity · 15 de diciembre
+
+TableChecks.Verify simuló 120 pasos de 10 ms con una mesa de 1,20 × 0,70 m, girada 37° y situada a 0,83 m de altura. Con MeshCollider y con BoxCollider, el centro de la placa quedó a 0,842 m y el del objeto a 0,880 m. El cuerpo colocado fuera del borde cayó por debajo del tablero en ambos casos. Son datos de física en el editor con un contorno sintético. La detección de la sala requiere comprobación en Quest.
