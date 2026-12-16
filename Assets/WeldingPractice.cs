@@ -257,7 +257,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
         Label("SOLDADURA",new Vector3(0,1.73f,1.153f),.042f,Mint);
         status = Label("",new Vector3(0,1.607f,1.153f),.052f,Color.white);
         progress = Label("",new Vector3(0,1.515f,1.153f),.038f,Mint);
-        controls = Label(xr ? "X   Mesa     B + Y   Repetir     A + X   Liberar" : "M   Máscara     T   Antorcha     R   Reiniciar",
+        controls = Label(xr ? "A   Centrar     B + Y   Repetir" : "M   Máscara     T   Antorcha     R   Reiniciar",
             new Vector3(0,1.218f,1.153f),.031f,new Color(.78f,.88f,.96f));
     }
 
@@ -284,7 +284,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
             UpdateHead();
             if (ChoosingMode()) return;
             RoomControls();
-            if (scanMode && step==0 && !PhysicalTable) { ShowWorkshop(false); left.UpdatePose(); right.UpdatePose(); return; }
+
             if (step > 0) { left.UpdatePose(); right.UpdatePose(); return; }
             ReadHand(left);
             ReadHand(right);

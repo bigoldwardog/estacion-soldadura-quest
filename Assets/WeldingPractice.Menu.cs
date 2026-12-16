@@ -85,7 +85,7 @@ public sealed partial class WeldingPractice
             float y = .016f-.17f*i;
             MenuPanel(y,.93f,.143f,new Color(.052f,.137f,.18f,1),4020);
             Caption(menuRoot,i==0?"A     MODO CLÁSICO":"X     MODO LIBRE",y+.025f,.038f,i==0?Mint:Amber);
-            Caption(menuRoot,i==0?"Mesa virtual con pistola y placas":"Escanear la habitación y usar una mesa real",y-.027f,.027f,Color.white);
+            Caption(menuRoot,i==0?"Mesa virtual con pistola y placas":"Sala real con mesa virtual   /   A para centrar",y-.027f,.027f,Color.white);
         }
         titleInk.mainTexture = prompt.font.material.mainTexture;
         Debug.Log("[Mesa] Menú listo. A Clásico / X Modo libre");
@@ -97,36 +97,22 @@ public sealed partial class WeldingPractice
         if (titleInk.mainTexture != prompt.font.material.mainTexture) titleInk.mainTexture = prompt.font.material.mainTexture;
         if (!headReady) return true;
         bool normal = Pressed(place,UnityEngine.XR.XRNode.RightHand,UnityEngine.XR.CommonUsages.primaryButton,ref lastA);
-        bool scanNow = Pressed(scan,UnityEngine.XR.XRNode.LeftHand,UnityEngine.XR.CommonUsages.primaryButton,ref lastX);
-        if (!normal && !scanNow) return true;
+        bool useRoom = Pressed(scan,UnityEngine.XR.XRNode.LeftHand,UnityEngine.XR.CommonUsages.primaryButton,ref lastX);
+        if (!normal && !useRoom) return true;
         Destroy(menuRoot.gameObject);
         menuRoot = null;
-        scanMode = scanNow;
-        triedRestore = false;
+        // Passthrough is a background choice, independent of scene understanding.
+        scanMode = false;
+        triedRestore = true;
         notice.PlayOneShot(bell);
         ShowWorkshop(true);
-        SetMixed(scanMode);
-        Debug.Log("[Mesa] Modo "+(scanMode?"Libre":"Clásico"));
-        if (!scanMode)
-        {
-            controls.text = "A   Centrar     B + Y   Repetir";
-            Hint("Clásico   ·   A para centrar la mesa virtual");
-            return true;
-        }
-        ShowWorkshop(false);
-        UnityEngine.XR.InputDevices.GetDeviceAtXRNode(UnityEngine.XR.XRNode.LeftHand)
-            .SendHapticImpulse(0,.75f,.18f);
-        controls.text = "Clic izq.   Cambiar placa     Clic der.   Traer pistola";
-        pendingCapture = true;
-        startup = Time.unscaledTime;
-        Hint("Buscando sala guardada   ·   X escanea / A mide una mesa",8);
-#if UNITY_ANDROID && !UNITY_EDITOR
-        if (!UnityEngine.Android.Permission.HasUserAuthorizedPermission(RoomPermission))
-            UnityEngine.Android.Permission.RequestUserPermission(RoomPermission);
-#endif
+        SetMixed(useRoom);
+        controls.text = mixed ? "Clic izq.   Placa     Clic der.   Pistola     B + Y   Repetir" :
+            "A   Centrar     B + Y   Repetir";
+        Debug.Log($"[Mesa] Modo {(mixed ? "Libre simple" : "Clásico")} · mesa virtual={virtualTop.enabled}");
+        Hint(mixed ? "Sala real y mesa virtual   ·   A para centrar" : "Clásico   ·   A para centrar la mesa virtual");
         return true;
     }
-
     private void Survey()
     {
         if (pendingCapture && Time.unscaledTime-startup>10 && (!seenPermission || session.subsystem==null || !session.subsystem.running))

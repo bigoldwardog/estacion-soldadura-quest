@@ -56,41 +56,27 @@ public sealed partial class WeldingPractice
         origin.Camera = view;
         origin.CameraFloorOffsetObject = offset;
         origin.CameraYOffset = 0;
-        anchors = rig.gameObject.AddComponent<ARAnchorManager>();
-        planes = rig.gameObject.AddComponent<ARPlaneManager>();
-        planes.requestedDetectionMode = PlaneDetectionMode.Horizontal | PlaneDetectionMode.Vertical;
-        boxes = rig.gameObject.AddComponent<ARBoundingBoxManager>();
-        boxes.enabled = false;
-        planes.enabled = false;
-        depth = new Material(Resources.Load<Shader>("RoomDepth"));
-        rig.gameObject.SetActive(true);
-        SetupMruk();
+        // Only the camera needs an XR provider. No scene queries or access prompt.
         passthrough = view.gameObject.AddComponent<ARCameraManager>();
         passthrough.enabled = false;
+        rig.gameObject.SetActive(true);
         BuildCalibration();
         SetMixed(false);
     }
 
     private void SetMixed(bool value)
     {
-        if (!value) { EndMeasurement(); ClearSurface(); retryUntil = 0; }
         mixed = value;
-        // OpenXR owns the camera layer. MRUK only supplies scene geometry.
         view.clearFlags = CameraClearFlags.SolidColor;
-        passthrough.enabled = value;
         view.backgroundColor = value ? Color.clear : new Color(.07f,.10f,.13f);
+        passthrough.enabled = value;
         if (value) StartCoroutine(CheckRoomCamera());
         foreach (Transform part in transform)
-            if (part.name is "Piso" or "Pared" or "Zócalo" or "Pata" or "Refuerzo" or "Mesa" or "Borde de seguridad")
+            if (part.name is "Piso" or "Pared" or "Zócalo")
                 part.GetComponent<Renderer>().enabled = !value;
-        if (!scanMode)
-            foreach (Transform part in transform)
-                if (part.name is "Mesa" or "Borde de seguridad" or "Pata" or "Refuerzo")
-                    part.GetComponent<Renderer>().enabled = true;
-        foreach (var go in roomOccluders) if (go) go.SetActive(value);
-        roomInfo.text = value ? "Mira al frente y pulsa A para centrar" : "VR   /   Stick derecho: volver a sala";
+        virtualTop.enabled = true;
+        roomInfo.text = value ? "Modo libre   ·   A para centrar" : "Clásico   ·   A para centrar";
     }
-
     private System.Collections.IEnumerator CheckRoomCamera()
     {
         yield return new WaitForSecondsRealtime(1);
@@ -115,171 +101,47 @@ public sealed partial class WeldingPractice
     private void RoomControls()
     {
         TickGuide();
-        TickAnchorRestore();
-        if (!currentAnchor) anchorLost = false;
-        bool lost = currentAnchor && currentAnchor.trackingState != TrackingState.Tracking;
-        if (lost != anchorLost)
-        {
-            anchorLost = lost;
-            if (lost) requireRelease = true;
-            Hint(lost ? "Ancla sin seguimiento. Espera o vuelve a colocar la mesa" :
-                "Seguimiento recuperado. Suelta el gatillo antes de continuar", 8);
-        }
-        if (Pressed(toggle, UnityEngine.XR.XRNode.RightHand, UnityEngine.XR.CommonUsages.primary2DAxisClick, ref lastStick))
-        {
-            if (PhysicalTable)
-            {
-                if (torchHand == null)
-                {
-                    PlaceTorchOnTable();
-                    Hint("Pistola a la derecha   ·   Tómala con grip");
-                }
-                else Hint("Ya tienes la pistola en la mano");
-            }
-            else if (!scanMode) SetMixed(!mixed);
-        }
         bool manual = Pressed(place, UnityEngine.XR.XRNode.RightHand, UnityEngine.XR.CommonUsages.primaryButton, ref lastA);
-        bool search = Pressed(scan, UnityEngine.XR.XRNode.LeftHand, UnityEngine.XR.CommonUsages.primaryButton, ref lastX);
-        if (PhysicalTable && CheckTableLock(manual)) return;
-        if (scanMode)
+        if (mixed && Pressed(toggle, UnityEngine.XR.XRNode.RightHand, UnityEngine.XR.CommonUsages.primary2DAxisClick, ref lastStick))
         {
-#if UNITY_ANDROID && !UNITY_EDITOR
-            if (!seenPermission && UnityEngine.Android.Permission.HasUserAuthorizedPermission(RoomPermission))
-            {
-                seenPermission = true;
-                planes.enabled = boxes.enabled = true;
-                // MRUK supplies the occlusion mesh. AR Foundation remains the anchor provider.
-                LoadMrukRoom();
-            }
-#endif
-            Survey();
-            if (manual && step == 0)
-            {
-                if (!capturing && !PhysicalTable)
-                {
-                    pendingCapture = false;
-                    retryUntil = 0;
-                    StartMeasurement(0);
-                }
-                return;
-            }
-        }
-        if (scanMode) TableButton(search);
-        bool findTable = false;
-        if (step > 0)
-        {
-            right.UpdatePose();
-            left.UpdatePose();
-            if (right.ResetDown || capturing)
-            {
-                EndMeasurement();
-                if (!capturing) Hint("Ajuste cancelado");
-            }
-            else if (!scanHeld) Preview(manual);
-            return;
-        }
-        if (manual) retryUntil = 0;
-        if (retryUntil > 0 && Time.unscaledTime >= retryAt)
-        {
-            findTable = true;
-            retryAt = Time.unscaledTime + .75f;
-        }
-        CheckTable();
-        if (manual)
-        {
-            Debug.Log("[Centrado] A pulsado");
-            notice.PlayOneShot(bell);
-            UnityEngine.XR.InputDevices.GetDeviceAtXRNode(UnityEngine.XR.XRNode.RightHand).SendHapticImpulse(0,.45f,.12f);
+            if (torchHand == null) { PlaceTorchOnTable(); Hint("Pistola a la derecha   ·   Tómala con grip"); }
+            else Hint("Ya tienes la pistola en la mano");
         }
         if (!headReady) return;
-        Vector3 forward = Vector3.ProjectOnPlane(view.transform.forward,Vector3.up);
-        if (forward.sqrMagnitude < .01f) forward = Vector3.Cross(view.transform.right, Vector3.up);
-        forward.Normalize();
         bool free = torchHand == null && maskHand == null && left.HeldPlate == null && right.HeldPlate == null;
-        if (!centered && free && !manual && !findTable)
+        if (manual && !free) { Hint("Suelta los objetos antes de centrar"); return; }
+        if ((!centered || manual) && free)
         {
-            Align(view.transform.position + forward * .64f - Vector3.up * .57f, Quaternion.LookRotation(forward));
+            Vector3 forward = Vector3.ProjectOnPlane(view.transform.forward,Vector3.up);
+            if (forward.sqrMagnitude < .01f) forward = Vector3.Cross(view.transform.right,Vector3.up);
+            if (forward.sqrMagnitude < .01f) return;
+            forward.Normalize();
+            Align(view.transform.position + forward * .64f - Vector3.up * .57f,Quaternion.LookRotation(forward));
             centered = true;
-            Debug.Log("[Taller] Centrado inicial");
+            if (manual)
+            {
+                confirmUntil = Time.unscaledTime + 1.5f;
+                notice.PlayOneShot(bell);
+                Pulse(right);
+            }
+            Debug.Log($"[Mesa] Estación centrada. Virtual={virtualTop.enabled} passthrough={mixed}");
             return;
         }
         float stick = heightStick.ReadValue<Vector2>().y;
-        if (!scanMode && heightMode && !PhysicalTable && !manual && !findTable && free && Mathf.Abs(stick) > .45f)
+        if (!mixed && heightMode && free && Mathf.Abs(stick) > .45f)
         {
-            if (!adjusting) { generation++; ReleaseAnchor(currentAnchor); currentAnchor = null; triedRestore = true; }
             adjusting = true;
-            float desiredY = Mathf.Clamp(TopY + stick * .25f * Time.unscaledDeltaTime,
-                view.transform.position.y - .87f, view.transform.position.y - .32f);
-            Align(new Vector3(WorldCenter.x, desiredY, WorldCenter.z), transform.rotation);
+            float y = Mathf.Clamp(TopY + stick*.25f*Time.unscaledDeltaTime,
+                view.transform.position.y-.87f,view.transform.position.y-.32f);
+            Align(new Vector3(WorldCenter.x,y,WorldCenter.z),transform.rotation);
             roomInfo.text = "Suelta la palanca para fijar la altura";
-            return;
         }
-        if (adjusting)
+        else if (adjusting)
         {
             adjusting = false;
             roomInfo.text = "Altura ajustada";
-            if (!scanMode && mixed && anchors.subsystem != null && anchors.subsystem.running) Save(generation);
         }
-        if (confirmUntil > 0 && Time.unscaledTime > confirmUntil)
-        {
-            confirmUntil = 0;
-            roomInfo.text = PhysicalTable ? "Mesa real   ·   Colisión activa" : scanMode ? "X   Buscar mesa" : "Clásico   ·   A para centrar";
-        }
-        if (mixed && currentAnchor && currentAnchor.trackingState == TrackingState.Tracking)
-        {
-            var pose = currentAnchor.transform;
-            if (Vector3.Distance(pose.position,WorldCenter) > .004f ||
-                Mathf.Abs(Mathf.DeltaAngle(pose.eulerAngles.y,transform.eulerAngles.y)) > .6f) Align(pose.position,pose.rotation);
-        }
-
-        if (!manual && !findTable) return;
-        if (!manual && !free)
-        {
-            retryUntil = 0;
-            roomInfo.text = "Suelta los objetos antes de colocar la estación";
-            Hint(roomInfo.text);
-            return;
-        }
-        Vector3 center = Vector3.zero;
-        if (manual)
-        {
-            ClearSurface();
-            center = view.transform.position + forward * .64f - Vector3.up * .57f;
-        }
-        else if (!SelectTable(forward, out center, out forward))
-        {
-            if (Time.unscaledTime >= retryUntil) retryUntil = 0;
-            return;
-        }
-        retryUntil = 0;
-
-        triedRestore = true;
-        generation++;
-        restoringAnchor = false;
-        ReleaseAnchor(currentAnchor);
-        currentAnchor = null;
-        centered = true;
-        if (!free) requireRelease = true;
-        Align(center, Quaternion.LookRotation(forward));
-        Debug.Log($"[Centrado] Aplicado manual={manual} mesa={view.transform.InverseTransformPoint(WorldCenter)}");
-        if (!manual && measured)
-        {
-            CreateMeasuredSurface(measuredSize,true);
-            if (anchors.subsystem != null && anchors.subsystem.running) Save(generation);
-            return;
-        }
-        if (!manual) { ShowWorkshop(true); PrepareTable(); }
-        roomInfo.text = manual ? "Estación centrada" : $"Mesa detectada   {selected.size.x*100:F0} x {selected.size.y*100:F0} cm";
-        if (!manual)
-        {
-            float w = Mathf.Abs(Vector3.Dot(transform.right, selected.transform.right));
-            ShowOutline(w>.5f ? selected.size.x : selected.size.y, w>.5f ? selected.size.y : selected.size.x);
-            Hint(roomInfo.text + "\nColisión activa");
-        }
-        confirmUntil = Time.unscaledTime + 3;
-        if (mixed && anchors.subsystem != null && anchors.subsystem.running) Save(generation);
     }
-
     private static readonly Vector3 TableCenter = new(0, TableHeight, .76f);
     private Vector3 WorldCenter => transform.TransformPoint(TableCenter);
     private void Align(Vector3 center, Quaternion facing)

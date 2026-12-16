@@ -39,7 +39,7 @@ public sealed partial class WeldingPractice
         var keys = UnityEngine.InputSystem.Keyboard.current;
         if (xr ? Pressed(scenario, UnityEngine.XR.XRNode.LeftHand, UnityEngine.XR.CommonUsages.primary2DAxisClick, ref lastScenario) : keys?.hKey.wasPressedThisFrame == true)
         {
-            if (scanMode) { CycleWorkPlate(); return; }
+            if (mixed) { CycleWorkPlate(); return; }
             heightMode = !heightMode;
             ResetPractice();
         }
@@ -125,7 +125,7 @@ public sealed partial class WeldingPractice
                 !maskOn ? "Máscara a la izquierda" : "Placa en el centro";
             verdict.text = !maskOn ? "Mantén el botón lateral" : "Sigue la línea de color";
             verdict.color = Mint;
-            guidance.text = xr ? (heightMode ? "Palanca derecha: altura" : "X   Escanear sala     ·     A   Medir mesa") : "H cambia de escenario";
+            guidance.text = xr ? (heightMode ? "Palanca derecha: altura" : mixed ? "A   Centrar     ·     Clic izq.   Cambiar placa" : "A   Centrar     ·     Clic izq.   Escenario") : "H cambia de escenario";
             return;
         }
         measures.text = done ?

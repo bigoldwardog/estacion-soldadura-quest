@@ -364,7 +364,7 @@ public sealed partial class WeldingPractice
 
     private void CycleWorkPlate()
     {
-        if (!PhysicalTable) return;
+        if (!mixed || !virtualTop.enabled) return;
         if (left.HeldPlate != null || right.HeldPlate != null || torchHand?.Firing == true)
         {
             Hint("Suelta la placa y el gatillo para cambiar");

@@ -1,3 +1,12 @@
+# Estación de soldadura XR · E4 · Passthrough simple
+
+Esta rama usa la misma mesa virtual con colisión en los dos modos. Pulsa **A** en el menú para el taller clásico o **X** para ver la estación virtual sobre el fondo de cámara de Quest. Una vez dentro, **A** centra la estación con las manos libres. En modo libre, pulsa la palanca izquierda para cambiar de placa y la derecha para recuperar la pistola. **B + Y** durante 1,5 s reinicia la práctica.
+
+El modo libre usa ARCameraManager de OpenXR. No requiere guardar la sala ni seleccionar muebles. No inicia MRUK, detección de planos, anclas ni oclusión de la habitación. El tablero es virtual y no proporciona apoyo físico.
+
+## Referencia de la versión espacial anterior
+
+Los apartados siguientes documentan la [rama espacial de la entrega](https://github.com/bigoldwardog/estacion-soldadura-quest/tree/e242b1d). La APK incluida en Entrega y las pruebas de escaneo corresponden a esa línea de trabajo previa. Para probar el modo simple, compila esta rama con Soldadura > Compilar APK.
 # Estación de soldadura XR · práctica E4
 
 Proyecto de Ronald Salgado para TILE12. El usuario es un estudiante de taller que practica una secuencia preventiva y recibe una evaluación de su recorrido. La realidad mixta permite utilizar la mesa de la sala como referencia y ver el entorno. El resultado es didáctico y no certifica una unión física.

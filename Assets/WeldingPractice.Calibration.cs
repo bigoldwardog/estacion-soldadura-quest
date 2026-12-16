@@ -38,7 +38,7 @@ public sealed partial class WeldingPractice
             outline[i] = Cube("Límite de mesa",Vector3.zero,Vector3.one,Mint).transform;
             outline[i].gameObject.SetActive(false);
         }
-        Hint("X   Escanear sala     /     A   Medir mesa",5);
+
     }
 
     private void Hint(string message, float seconds=4)
