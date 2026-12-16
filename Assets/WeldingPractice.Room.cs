@@ -12,7 +12,7 @@ public sealed partial class WeldingPractice
     private string Saved => scanMode ? "taller.scan" : "taller.normal";
     private ARPlaneManager planes;
     private ARAnchorManager anchors;
-    private OVRPassthroughLayer passthrough;
+    private ARCameraManager passthrough;
     private InputAction place, scan, toggle, heightStick;
     private bool centered, adjusting;
     private float confirmUntil;
@@ -65,19 +65,21 @@ public sealed partial class WeldingPractice
         depth = new Material(Resources.Load<Shader>("RoomDepth"));
         rig.gameObject.SetActive(true);
         SetupMruk();
-        passthrough = view.gameObject.AddComponent<OVRPassthroughLayer>();
-        passthrough.overlayType = OVROverlay.OverlayType.Underlay;
+        passthrough = view.gameObject.AddComponent<ARCameraManager>();
+        passthrough.enabled = false;
         BuildCalibration();
-        SetMixed(true);
+        SetMixed(false);
     }
 
     private void SetMixed(bool value)
     {
         if (!value) { EndMeasurement(); ClearSurface(); retryUntil = 0; }
         mixed = value;
-        OVRManager.instance.isInsightPassthroughEnabled = value;
+        // OpenXR owns the camera layer. MRUK only supplies scene geometry.
+        view.clearFlags = CameraClearFlags.SolidColor;
         passthrough.enabled = value;
         view.backgroundColor = value ? Color.clear : new Color(.07f,.10f,.13f);
+        if (value) StartCoroutine(CheckRoomCamera());
         foreach (Transform part in transform)
             if (part.name is "Piso" or "Pared" or "Zócalo" or "Pata" or "Refuerzo" or "Mesa" or "Borde de seguridad")
                 part.GetComponent<Renderer>().enabled = !value;
@@ -87,6 +89,15 @@ public sealed partial class WeldingPractice
                     part.GetComponent<Renderer>().enabled = true;
         foreach (var go in roomOccluders) if (go) go.SetActive(value);
         roomInfo.text = value ? "Mira al frente y pulsa A para centrar" : "VR   /   Stick derecho: volver a sala";
+    }
+
+    private System.Collections.IEnumerator CheckRoomCamera()
+    {
+        yield return new WaitForSecondsRealtime(1);
+        if (!mixed || !passthrough) yield break;
+        bool running = passthrough.subsystem != null && passthrough.subsystem.running;
+        Debug.Log($"[Sala] Cámara OpenXR activa={running} fondo={view.backgroundColor.a}");
+        if (!running) Hint("Cámara sin iniciar. Comprueba la vista de sala",6);
     }
 
     private bool lastA, lastX, lastStick;

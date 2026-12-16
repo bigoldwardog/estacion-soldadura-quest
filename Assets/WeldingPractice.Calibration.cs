@@ -126,6 +126,7 @@ public sealed partial class WeldingPractice
         scannedTop = AddTableCollider(go,null,default,Vector2.zero,size);
         virtualTop.enabled = false;
         if (detected) BuildMrukTableSurface();
+        DrawWorktop();
         PrepareTable();
         ShowOutline(size.x,size.y);
         roomInfo.text = $"{(detected ? "Mesa 3D" : "Mesa manual")}   {size.x*100:F0} x {size.y*100:F0} cm";

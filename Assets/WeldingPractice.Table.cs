@@ -159,6 +159,39 @@ public sealed partial class WeldingPractice
         if (virtualTop) virtualTop.enabled = true;
     }
 
+    private Material worktopInk;
+
+    private void DrawWorktop()
+    {
+        if (!scanMode || !scannedTop) return;
+        // Reuse the physics polygon. Rectangular tables get a matching visual quad.
+        Mesh surface = tableMesh;
+        if (scannedTop is BoxCollider box)
+        {
+            if (!surface) surface = tableMesh = new Mesh { name = "Tablero rectangular" };
+            surface.Clear();
+            var c = box.center + Vector3.up * box.size.y * .5f;
+            var x = Vector3.right * box.size.x * .5f;
+            var z = Vector3.forward * box.size.z * .5f;
+            surface.vertices = new[] { c-x-z,c-x+z,c+x+z,c+x-z };
+            surface.triangles = new[] { 0,1,2,0,2,3 };
+        }
+        if (!surface) return;
+        if (!worktopInk) worktopInk = new Material(Resources.Load<Shader>("TableroXR"));
+        var top = new GameObject("Superficie de trabajo XR");
+        top.transform.SetParent(scannedTop.transform,false);
+        top.transform.localPosition = Vector3.up * .002f;
+        top.AddComponent<MeshFilter>().sharedMesh = surface;
+        var renderer = top.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = worktopInk;
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        var bounds = surface.bounds;
+        var props = new MaterialPropertyBlock();
+        props.SetVector("_Board",new Vector4(bounds.center.x,bounds.center.z,bounds.extents.x,bounds.extents.z));
+        renderer.SetPropertyBlock(props);
+        Debug.Log($"[Mesa] Tablero visible {bounds.size} · {scannedTop.GetType().Name}");
+    }
+
     private void BoundaryChanged(ARPlaneBoundaryChangedEventArgs args)
     {
         if (selected) BuildSurface(selected);
@@ -173,6 +206,7 @@ public sealed partial class WeldingPractice
         var boundary = plane.boundary;
         tableMesh = new Mesh { name = "Contorno del tablero" };
         scannedTop = AddTableCollider(go,tableMesh,boundary,plane.centerInPlaneSpace,plane.size);
+        DrawWorktop();
         Physics.SyncTransforms();
         virtualTop.enabled = false;
         Debug.Log($"[Mesa] {plane.size} puntos={boundary.Length} colisión={scannedTop.GetType().Name}");
