@@ -30,7 +30,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
             var device = InputDevices.GetDeviceAtXRNode(Node);
             bool pos = device.TryGetFeatureValue(UnityEngine.XR.CommonUsages.devicePosition, out var point);
             bool rot = device.TryGetFeatureValue(UnityEngine.XR.CommonUsages.deviceRotation, out var rotation);
-            bool native = pos && rot && point.sqrMagnitude > .000001f && Quaternion.Dot(rotation, rotation) > .5f;
+            bool native = pos && rot && Quaternion.Dot(rotation, rotation) > .5f;
             if (!native)
             {
                 point = Position.ReadValue<Vector3>();
@@ -167,7 +167,9 @@ public sealed partial class WeldingPractice : MonoBehaviour
         // OpenXR publishes the center-eye pose independently of the input action isTracked.
         var hmd = InputDevices.GetDeviceAtXRNode(XRNode.Head);
         if (!hmd.isValid) hmd = InputDevices.GetDeviceAtXRNode(XRNode.CenterEye);
-        if (!hmd.isValid || (hmd.TryGetFeatureValue(UnityEngine.XR.CommonUsages.isTracked, out bool tracked) && !tracked))
+        bool tracked = false;
+        bool signal = hmd.isValid && hmd.TryGetFeatureValue(UnityEngine.XR.CommonUsages.isTracked, out tracked);
+        if (!hmd.isValid || (signal && !tracked))
         {
             headReady = false;
             requireRelease = true;
@@ -180,7 +182,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
             !hmd.TryGetFeatureValue(UnityEngine.XR.CommonUsages.deviceRotation, out rotation))
             rotation = InputTracking.GetLocalRotation(XRNode.CenterEye);
         if (Quaternion.Dot(rotation,rotation) < .5f) return;
-        if (!headReady && point == Vector3.zero && rotation == Quaternion.identity) return;
+        if (!headReady && !signal && point == Vector3.zero && rotation == Quaternion.identity) return;
         headReady = true;
         view.transform.SetLocalPositionAndRotation(point,rotation);
     }

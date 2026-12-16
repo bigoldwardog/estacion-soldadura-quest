@@ -383,6 +383,16 @@ public sealed partial class WeldingPractice
             var result = await anchors.TryAddAnchorAsync(new Pose(WorldCenter, transform.rotation));
             created = result.value;
             if (!this || ticket != generation || !result.status.IsSuccess() || !created) return;
+            float deadline = Time.unscaledTime + 8;
+            while (this && ticket == generation && created &&
+                   created.trackingState != TrackingState.Tracking && Time.unscaledTime < deadline)
+                await System.Threading.Tasks.Task.Yield();
+            if (!this || ticket != generation || !created) return;
+            if (created.trackingState != TrackingState.Tracking)
+            {
+                Hint("No se localizó el ancla. La mesa sigue colocada en esta sesión", 8);
+                return;
+            }
             var saved = await anchors.TrySaveAnchorAsync(created);
             if (!this) return;
             if (!saved.status.IsSuccess())

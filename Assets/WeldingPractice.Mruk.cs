@@ -21,6 +21,8 @@ public sealed partial class WeldingPractice
         foreach (var camera in rig.GetComponentsInChildren<Camera>(true))
             if (camera != view) camera.enabled = false;
         if (!OVRManager.instance) rig.gameObject.AddComponent<OVRManager>();
+        OVRManager.instance.trackingOriginType = preferFloor
+            ? OVRManager.TrackingOrigin.Stage : OVRManager.TrackingOrigin.EyeLevel;
         var root = new GameObject("MRUK · Sala real");
         mruk = root.AddComponent<MRUK>();
         mruk.EnableWorldLock = false;
