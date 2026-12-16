@@ -60,6 +60,7 @@ public static class QuestBuild
 
         FeatureHelpers.RefreshFeatures(group);
         EnableFeature(group, "com.unity.openxr.feature.metaquest");
+        EnableFeature(group, "com.meta.openxr.feature.metaxr");
         EnableFeature(group, "com.unity.openxr.feature.input.oculustouch");
         EnableFeature(group, "com.unity.openxr.feature.meta-display-utilities");
         foreach (string capability in new[] { "session", "camera", "plane", "bounding-boxes", "anchor", "mesh" })
@@ -71,12 +72,20 @@ public static class QuestBuild
         EditorUtility.SetDirty(manager);
         EditorUtility.SetDirty(settings);
 
+        var metaConfig = OVRProjectConfig.CachedProjectConfig;
+        metaConfig.insightPassthroughSupport = OVRProjectConfig.FeatureSupport.Required;
+        metaConfig.sceneSupport = OVRProjectConfig.FeatureSupport.Supported;
+        OVRProjectConfig.CommitProjectConfig(metaConfig);
+
         PlayerSettings.productName = "Soldadura XR E4";
+        PlayerSettings.bundleVersion = "0.4.1";
+        PlayerSettings.Android.bundleVersionCode = 401;
+        PlayerSettings.SplashScreen.show = false;
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "cl.taller.soldadurae4");
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel32;
-        PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
+        PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel34;
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
         PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3 });
         PlayerSettings.colorSpace = ColorSpace.Linear;
@@ -101,10 +110,37 @@ public static class QuestBuild
         EditorUtility.SetDirty(feature);
     }
 
+    private static void ConfigureAndroidTools()
+    {
+        // The exact Editor can reuse an installed Android toolchain without changing project assets.
+        string sdk = Environment.GetEnvironmentVariable("SOLDADURA_ANDROID_SDK");
+        string ndk = Environment.GetEnvironmentVariable("SOLDADURA_ANDROID_NDK");
+        string java = Environment.GetEnvironmentVariable("SOLDADURA_ANDROID_JDK");
+        if (!string.IsNullOrEmpty(sdk)) UnityEditor.Android.AndroidExternalToolsSettings.sdkRootPath = sdk;
+        if (!string.IsNullOrEmpty(ndk)) UnityEditor.Android.AndroidExternalToolsSettings.ndkRootPath = ndk;
+        if (!string.IsNullOrEmpty(java)) UnityEditor.Android.AndroidExternalToolsSettings.jdkRootPath = java;
+    }
+
     [MenuItem("Soldadura/Compilar APK")]
     public static void Build()
     {
         Configure();
+        ConfigureAndroidTools();
+        var revision = Environment.GetEnvironmentVariable("SOLDADURA_REVISION");
+        if (string.IsNullOrEmpty(revision))
+        {
+            var info = new System.Diagnostics.ProcessStartInfo("git", "rev-parse --short=12 HEAD")
+            {
+                WorkingDirectory = Directory.GetCurrentDirectory(),
+                UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true
+            };
+            using var git = System.Diagnostics.Process.Start(info);
+            revision = git.StandardOutput.ReadToEnd().Trim();
+            git.WaitForExit();
+            if (git.ExitCode != 0) throw new BuildFailedException("No se pudo identificar la revisión de Git.");
+        }
+        File.WriteAllText("Assets/Resources/BuildRevision.txt", revision);
+        AssetDatabase.ImportAsset("Assets/Resources/BuildRevision.txt");
         var path = Environment.GetEnvironmentVariable("SOLDADURA_APK");
         if (string.IsNullOrEmpty(path))
             path = "Builds/SoldaduraQuest.apk";

@@ -6,8 +6,7 @@ public sealed partial class WeldingPractice
     private AudioSource buzz, notice;
     private AudioClip sparkSound, bell, warning;
     private bool wasOn, previousMask;
-    private float pulseAt, frameTime, minimum = float.PositiveInfinity;
-    private int frames;
+    private float pulseAt;
     private TextMesh stats;
 
     private static AudioClip MakeSound(float frequency, float duration, bool noise = false)
@@ -54,6 +53,7 @@ public sealed partial class WeldingPractice
             Destroy(go.GetComponent<Collider>());
             go.name = "Contacto";
             go.GetComponent<Renderer>().sharedMaterial = shadowInk;
+            go.transform.SetParent(transform, false);
             shadows[i] = go.transform;
             shadows[i].localScale = i < 4 ? new Vector3(1.10f,.61f,1) : new Vector3(.38f,.42f,1);
         }
@@ -70,6 +70,14 @@ public sealed partial class WeldingPractice
         stats = Label("", new Vector3(-.432f, 1.731f, 1.153f), .030f, Color.white);
     }
 
+    private void Pulse(Hand hand, float strength = .35f, float duration = .10f)
+    {
+        if (!xr || hand == null) return;
+        var device = InputDevices.GetDeviceAtXRNode(hand.Node);
+        if (device.TryGetHapticCapabilities(out var caps) && caps.supportsImpulse)
+            device.SendHapticImpulse(0, strength, duration);
+    }
+
     private void Signals(bool on, bool completed)
     {
         ContactShadows();
@@ -80,7 +88,11 @@ public sealed partial class WeldingPractice
             if (on) buzz.Play();
             else buzz.Stop();
         }
-        if (completed) notice.PlayOneShot(displayedPlate.Score.Pass(true) && unprotected == 0 ? bell : warning);
+        if (completed)
+        {
+            notice.PlayOneShot(displayedPlate.Score.Pass(true) && unprotected == 0 ? bell : warning);
+            Pulse(torchHand, .65f, .18f);
+        }
         if (xr && on && Time.unscaledTime >= pulseAt)
         {
             var device = InputDevices.GetDeviceAtXRNode(torchHand == left ? XRNode.LeftHand : XRNode.RightHand);
@@ -90,15 +102,6 @@ public sealed partial class WeldingPractice
         }
         previousMask = maskOn;
         wasOn = on;
-        frames++;
-        frameTime += Time.unscaledDeltaTime;
-        if (frameTime < 1) return;
-        float fps = frames / frameTime;
-        minimum = Mathf.Min(minimum, fps);
-        stats.text = $"{fps:F0} FPS";
-        stats.color = fps > 72 ? Mint : Amber;
-        Debug.Log($"[Taller] fps={fps:F1} min={minimum:F1} arco={on} placa={displayedPlate.Name}");
-        frames = 0;
-        frameTime = 0;
+        arcDuringWindow |= on;
     }
 }

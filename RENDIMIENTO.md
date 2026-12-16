@@ -50,3 +50,20 @@ El mínimo acumulado puede incluir intervalos previos a la captura. Falta una co
 ## Prueba de colisión en Unity · 15 de diciembre
 
 TableChecks.Verify simuló 120 pasos de 10 ms con una mesa de 1,20 × 0,70 m, girada 37° y situada a 0,83 m de altura. Con MeshCollider y con BoxCollider, el centro de la placa quedó a 0,842 m y el del objeto a 0,880 m. El cuerpo colocado fuera del borde cayó por debajo del tablero en ambos casos. Son datos de física en el editor con un contorno sintético. La detección de la sala requiere comprobación en Quest.
+
+## Rama de cierre de rúbrica
+
+Las mediciones anteriores se conservan como evidencia histórica de sus respectivos commits. No prueban el rendimiento de codex/e4-rubrica-completa, que integra MRUK y modifica anclas, oclusión y muestreo.
+
+La versión nueva exporta CSV a `Android/data/cl.taller.soldadurae4/files/Evidencia/`. El muestreo se ejecuta también durante menú y calibración. Las primeras ventanas se marcan como calentamiento durante 5 s. Se registra el tiempo de cuadro máximo y el percentil 95 para no ocultar bloqueos con un promedio.
+
+Extraer con `Tools/Recoger-Evidencia.ps1` y resumir con `python Tools/resumir_fps.py <archivo.csv>`. La fase de arco indica que hubo arco en al menos un fotograma de la ventana. La frecuencia consultada al subsistema XR se registra junto a cada muestra. Complementar con el overlay del compositor.
+
+| Momento del recorrido | FPS antes | FPS después | Qué se optimizó |
+| --- | ---: | ---: | --- |
+| Escena inicial | — | — | Pendiente comparación |
+| Con todos los objetos visibles | — | — | Mallas fijas agrupadas y materiales compartidos |
+| Durante la interacción / soldadura | — | — | Chispas reutilizadas y panel actualizado a intervalos |
+| **Peor momento** | — | — | Registrar el peor segundo y el cuadro más largo |
+
+No hay mediciones de esta rama en Quest. Los valores se completan al ejecutar ambos APK en las mismas condiciones.

@@ -50,6 +50,7 @@ public sealed partial class WeldingPractice
             Vector3.Distance(hand.Object.transform.position,pad.transform.position) < .13f;
         if (xr ? Touch(left) || Touch(right) : keys?.eKey.wasPressedThisFrame == true)
         {
+            if (xr) Pulse(Touch(left) ? left : right, .5f, .12f);
             if (harness) clipped = true;
             else harness = true;
             notice.PlayOneShot(bell);
@@ -59,7 +60,7 @@ public sealed partial class WeldingPractice
 
     private TextMesh measures, verdict, guidance;
     private Plate unsafePlate, activePlate;
-    private Vector3 sampleStart;
+    private float sampleStart;
     private float sampleWindow, pace, nextReport;
 
     private void BuildMonitor()
@@ -93,15 +94,16 @@ public sealed partial class WeldingPractice
             if (score.Seconds > 0) score.Interruptions++;
             activePlate = plate;
             sampleWindow = pace = 0;
-            sampleStart = projection;
+            sampleStart = seam.DistanceAlongPath + Vector3.Distance(seam.Start, projection);
         }
         else
         {
             sampleWindow += dt;
             if (sampleWindow >= .1f)
             {
-                pace = Vector3.Distance(sampleStart, projection) * 1000 / sampleWindow;
-                sampleStart = projection;
+                float along = seam.DistanceAlongPath + Vector3.Distance(seam.Start, projection);
+                pace = Mathf.Abs(along - sampleStart) * 1000 / sampleWindow;
+                sampleStart = seam.DistanceAlongPath + Vector3.Distance(seam.Start, projection);
                 sampleWindow = 0;
             }
         }
@@ -116,13 +118,14 @@ public sealed partial class WeldingPractice
         var s = plate.Score;
         bool done = plate.Count == plate.Seam.Length;
         bool pass = s.Pass(done) && unprotected == 0;
+        if (done && !plate.Exported) { ExportResult(plate); plate.Exported = true; }
         if (!done && !welding && s.Seconds == 0 && s.UnsafeStarts + unprotected == 0)
         {
             measures.text = heightMode && !clipped ? "Confirma los dos bloques en orden" :
                 !maskOn ? "Máscara a la izquierda" : "Placa en el centro";
             verdict.text = !maskOn ? "Mantén el botón lateral" : "Sigue la línea de color";
             verdict.color = Mint;
-            guidance.text = xr ? (heightMode ? "Palanca derecha: altura" : "X   Buscar mesa     ·     Mantén X para escanear") : "H cambia de escenario";
+            guidance.text = xr ? (heightMode ? "Palanca derecha: altura" : "X   Escanear sala     ·     A   Medir mesa") : "H cambia de escenario";
             return;
         }
         measures.text = done ?

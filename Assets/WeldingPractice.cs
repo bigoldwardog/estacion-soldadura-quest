@@ -64,6 +64,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
     private readonly Dictionary<Color, Material> materials = new();
     private readonly GameObject[] sparks = new GameObject[8];
     private Shader colorShader;
+    private Material worldTextInk;
     private Transform rig, mask, torch, tip;
     private Camera view;
     private GameObject arc, arcHalo, afterimage;
@@ -89,7 +90,8 @@ public sealed partial class WeldingPractice : MonoBehaviour
     {
         colorShader = Resources.Load<Shader>("TallerColor");
         var manager = XRGeneralSettings.Instance?.Manager;
-        xr = manager != null && manager.activeLoader != null;
+        xr = !System.Array.Exists(System.Environment.GetCommandLineArgs(), a => a == "-soldaduraDesktop") &&
+            manager != null && manager.activeLoader != null;
         if (Application.platform == RuntimePlatform.Android && !xr)
             Debug.LogError("No se inició OpenXR en Android.");
 
@@ -128,6 +130,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
         SetupRoom();
         BuildScenario();
         RefreshFeedback();
+        BatchWorkshop();
         OpenMenu();
     }
 
@@ -164,6 +167,12 @@ public sealed partial class WeldingPractice : MonoBehaviour
         // OpenXR publishes the center-eye pose independently of the input action isTracked.
         var hmd = InputDevices.GetDeviceAtXRNode(XRNode.Head);
         if (!hmd.isValid) hmd = InputDevices.GetDeviceAtXRNode(XRNode.CenterEye);
+        if (!hmd.isValid || (hmd.TryGetFeatureValue(UnityEngine.XR.CommonUsages.isTracked, out bool tracked) && !tracked))
+        {
+            headReady = false;
+            requireRelease = true;
+            return;
+        }
         if (!hmd.TryGetFeatureValue(UnityEngine.XR.CommonUsages.centerEyePosition, out var point) &&
             !hmd.TryGetFeatureValue(UnityEngine.XR.CommonUsages.devicePosition, out point))
             point = InputTracking.GetLocalPosition(XRNode.CenterEye);
@@ -267,6 +276,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
 
     private void Update()
     {
+        SamplePerformance();
         if (xr)
         {
             UpdateHead();
@@ -310,7 +320,9 @@ public sealed partial class WeldingPractice : MonoBehaviour
         if (target != null)
             displayedPlate = target;
         bool ready = target != null && target.Count < target.Seam.Length;
-        bool arcActive = trigger && ready && !requireRelease;
+        bool placementTracked = !currentAnchor ||
+            currentAnchor.trackingState == UnityEngine.XR.ARSubsystems.TrackingState.Tracking;
+        bool arcActive = trigger && ready && !requireRelease && (!xr || headReady) && placementTracked;
         bool denied = arcActive && heightMode && !clipped;
         if (denied && !blocked)
         {
@@ -398,10 +410,10 @@ public sealed partial class WeldingPractice : MonoBehaviour
         {
             if (!maskOn && maskHand == null && torchHand != hand &&
                 Vector3.Distance(controller.position, mask.position) < .19f)
-            { ToolPhysics(maskBody,false); maskHand = hand; }
+            { ToolPhysics(maskBody,false); maskHand = hand; Pulse(hand); }
             else if (torchHand == null && maskHand != hand &&
                 Vector3.Distance(controller.position, torch.position) < .19f)
-            { ToolPhysics(torchBody,false); torchHand = hand; }
+            { ToolPhysics(torchBody,false); torchHand = hand; Pulse(hand); }
             else if (maskOn && torchHand != hand &&
                 Vector3.Distance(controller.position, view.transform.position + view.transform.forward * .15f) < .20f)
                 EquipMask(false);
@@ -431,6 +443,7 @@ public sealed partial class WeldingPractice : MonoBehaviour
 
     private void EquipMask(bool equipped)
     {
+        if (equipped) Pulse(maskHand, .45f, .12f);
         maskOn = equipped;
         if (equipped)
         {
@@ -580,7 +593,9 @@ public sealed partial class WeldingPractice : MonoBehaviour
         label.anchor = TextAnchor.MiddleCenter;
         label.alignment = TextAlignment.Center;
         label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        label.GetComponent<MeshRenderer>().sharedMaterial = label.font.material;
+        if (!worldTextInk)
+            worldTextInk = new Material(Resources.Load<Shader>("WorldText")) { mainTexture = label.font.material.mainTexture };
+        label.GetComponent<MeshRenderer>().sharedMaterial = worldTextInk;
         label.fontSize = 80;
         label.characterSize = size * .125f;
         label.color = color;
@@ -603,6 +618,8 @@ public sealed partial class WeldingPractice : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (worldTextInk && status && worldTextInk.mainTexture != status.font.material.mainTexture)
+            worldTextInk.mainTexture = status.font.material.mainTexture;
         if (xr && Time.unscaledTime >= nextPoseLog)
         {
             nextPoseLog = Time.unscaledTime + 1;
@@ -626,10 +643,16 @@ public sealed partial class WeldingPractice : MonoBehaviour
     private void OnDestroy()
     {
         Application.onBeforeRender -= UpdateHead;
+        Destroy(worldTextInk);
         Destroy(titleInk);
         Destroy(hintFont);
         Destroy(hintInk);
         ClearSurface();
+        CloseMeasurements();
+        ClearRoomOccluders();
+        if (mruk) { mruk.SceneLoadedEvent.RemoveListener(RoomLoaded); Destroy(mruk.gameObject); }
+        if (session) Destroy(session.gameObject);
+        if (rig) Destroy(rig.gameObject);
         Destroy(shadowInk);
         Destroy(depth);
         Destroy(sparkSound);

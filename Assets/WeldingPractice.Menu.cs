@@ -37,7 +37,7 @@ public sealed partial class WeldingPractice
         t.characterSize = size*.125f;
         t.color = ink;
         var renderer = t.GetComponent<Renderer>();
-        renderer.sharedMaterial = t.font.material;
+        renderer.sharedMaterial = worldTextInk ? worldTextInk : t.font.material;
         if (parent == menuRoot)
         {
             t.font.RequestCharactersInTexture(title,80);
@@ -102,7 +102,7 @@ public sealed partial class WeldingPractice
         Destroy(menuRoot.gameObject);
         menuRoot = null;
         scanMode = scanNow;
-        triedRestore = scanMode;
+        triedRestore = false;
         notice.PlayOneShot(bell);
         ShowWorkshop(true);
         SetMixed(scanMode);
@@ -119,7 +119,7 @@ public sealed partial class WeldingPractice
         controls.text = "Clic izq.   Cambiar placa     Clic der.   Traer pistola";
         pendingCapture = true;
         startup = Time.unscaledTime;
-        Hint("Modo libre   ·   Iniciando escaneo de sala",8);
+        Hint("Buscando sala guardada   ·   X escanea / A mide una mesa",8);
 #if UNITY_ANDROID && !UNITY_EDITOR
         if (!UnityEngine.Android.Permission.HasUserAuthorizedPermission(RoomPermission))
             UnityEngine.Android.Permission.RequestUserPermission(RoomPermission);
@@ -135,10 +135,13 @@ public sealed partial class WeldingPractice
             Hint("Sin acceso a la sala   ·   A para ajuste manual",120);
             return;
         }
+        if (restoringAnchor && Time.unscaledTime < restoreDeadline) return;
+        if (restoringAnchor) { generation++; restoringAnchor = false; }
         if (pendingCapture && seenPermission && session.subsystem != null && session.subsystem.running)
         {
             pendingCapture = false;
-            RequestCapture();
+            LoadMrukRoom();
+            SearchSavedRoom();
         }
         if (!seenPermission || capturing || Time.unscaledTime < nextSurvey) return;
         nextSurvey = Time.unscaledTime + .6f;

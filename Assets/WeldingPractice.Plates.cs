@@ -22,6 +22,7 @@ public sealed partial class WeldingPractice
         public SeamPiece[] Seam;
         public Hand HeldBy;
         public int Count;
+        public bool Exported;
         public PracticeScore Score = new();
     }
 
@@ -29,7 +30,7 @@ public sealed partial class WeldingPractice
     {
         public Vector3 Start, End;
         public Renderer Marker;
-        public float Length;
+        public float Length, DistanceAlongPath;
         public bool Welded;
 
         public Vector3 ClosestPoint(Vector3 point)
@@ -77,6 +78,7 @@ public sealed partial class WeldingPractice
         body.isKinematic = true;
         body.interpolation = RigidbodyInterpolation.Interpolate;
         var pieces = new List<SeamPiece>();
+        float alongPath = 0;
         for (int i = 1; i < path.Length; i++)
         {
             Vector3 start = new(path[i - 1].x, PlateSurface, path[i - 1].y);
@@ -97,7 +99,8 @@ public sealed partial class WeldingPractice
                 var bead = Cube("Cordón", (a + b) * .5f + Vector3.up * .003f,
                     new Vector3(.005f, .004f, pieceLength), Unwelded, root.transform);
                 bead.transform.localRotation = angle;
-                pieces.Add(new SeamPiece { Start = a, End = b, Marker = bead.GetComponent<Renderer>(), Length = pieceLength });
+                pieces.Add(new SeamPiece { Start = a, End = b, Marker = bead.GetComponent<Renderer>(), Length = pieceLength, DistanceAlongPath = alongPath });
+                alongPath += pieceLength;
             }
         }
 
@@ -154,6 +157,7 @@ public sealed partial class WeldingPractice
         hand.GripRotation = Quaternion.Inverse(controller.rotation) * body.transform.rotation;
         nearest.HeldBy = hand;
         hand.HeldPlate = nearest;
+        Pulse(hand);
         displayedPlate = nearest;
     }
 
@@ -317,6 +321,7 @@ public sealed partial class WeldingPractice
         foreach (Plate plate in plates)
         {
             plate.Count = 0;
+            plate.Exported = false;
             plate.Score = new PracticeScore();
             foreach (SeamPiece piece in plate.Seam)
             {

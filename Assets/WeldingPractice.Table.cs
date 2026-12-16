@@ -44,12 +44,11 @@ public sealed partial class WeldingPractice
         {
             unlockTime = 0;
             generation++;
+            restoringAnchor = false;
+            ReleaseAnchor(currentAnchor);
             currentAnchor = null;
             ClearSurface();
-            PlayerPrefs.DeleteKey(Saved);
-            PlayerPrefs.DeleteKey(Saved+".w");
-            PlayerPrefs.DeleteKey(Saved+".d");
-            PlayerPrefs.Save();
+            ForgetSavedAnchor(Saved);
             roomInfo.text = "X   Buscar mesa";
             Hint("Mesa liberada. Pulsa X para buscar");
             notice.PlayOneShot(bell);
@@ -119,9 +118,25 @@ public sealed partial class WeldingPractice
 
     private void OnApplicationPause(bool paused)
     {
-        if (!scanMode || paused || !planes || !seenPermission || step>0) return;
+        CloseMeasurements();
+        if (paused)
+        {
+            requireRelease = true;
+            if (buzz) buzz.Stop();
+            wasOn = false;
+            activePlate = null;
+            previousPlate = null;
+            previousSegment = -1;
+            performance.Clear();
+            arcDuringWindow = false;
+            return;
+        }
+        attemptedMeasurements = false;
+        nextRoomLoad = 0;
+        if (!scanMode || !planes || !seenPermission || step>0) return;
         if (!capturing && PhysicalTable && !measured) return;
         capturing = false;
+        LoadMrukRoom();
         if (!measured) ClearSurface();
         planes.enabled = boxes.enabled = false;
         planes.enabled = boxes.enabled = seenPermission;
@@ -197,6 +212,8 @@ public sealed partial class WeldingPractice
             Hint(roomInfo.text);
             return false;
         }
+        if (TryMrukTable(forward, out center, out facing)) return true;
+        LoadMrukRoom();
         ARPlane best = null;
         float rank = float.PositiveInfinity;
         int count = 0;
@@ -204,7 +221,7 @@ public sealed partial class WeldingPractice
         {
             count++;
             if ((p.classifications & PlaneClassifications.Table) == 0 || p.normal.y < .98f ||
-                p.trackingState == TrackingState.None || p.subsumedBy != null || p.size.x < .1f || p.size.y < .1f) continue;
+                p.trackingState == TrackingState.None || p.subsumedBy != null || Mathf.Max(p.size.x, p.size.y) < .9f || Mathf.Min(p.size.x, p.size.y) < .55f) continue;
             var to = Vector3.ProjectOnPlane(p.center-view.transform.position,Vector3.up);
             float score = to.magnitude + 2f * (1f - Vector3.Dot(forward,to.normalized));
             if (score < rank) { best = p; rank = score; }
@@ -215,7 +232,7 @@ public sealed partial class WeldingPractice
         {
             volumes++;
             if ((box.classifications & BoundingBoxClassifications.Table) == 0 ||
-                box.trackingState == TrackingState.None || box.size.x < .1f || box.size.z < .1f) continue;
+                box.trackingState == TrackingState.None || Mathf.Max(box.size.x, box.size.z) < .9f || Mathf.Min(box.size.x, box.size.z) < .55f) continue;
             Vector3 to = Vector3.ProjectOnPlane(box.transform.position-view.transform.position,Vector3.up);
             float score = to.magnitude + 2f*(1-Vector3.Dot(forward,to.normalized));
             if (score + .1f < rank) { rank = score; furniture = box; }
@@ -262,6 +279,8 @@ public sealed partial class WeldingPractice
         facing = Mathf.Abs(Vector3.Dot(across, forward)) >= Mathf.Abs(Vector3.Dot(side, forward)) ? across : side;
         if (Vector3.Dot(facing,forward) < 0) facing = -facing;
         center = best.center;
+        bool swapSize = Mathf.Abs(Vector3.Dot(facing, best.transform.right)) > .5f;
+        measuredSize = swapSize ? new Vector2(best.size.y, best.size.x) : best.size;
         return true;
     }
 

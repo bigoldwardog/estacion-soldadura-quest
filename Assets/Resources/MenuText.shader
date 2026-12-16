@@ -11,6 +11,7 @@ Shader "Taller/MenuText"
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_instancing
             #include "UnityCG.cginc"
             sampler2D _MainTex;
             struct Vertex { float4 vertex : POSITION; float2 uv:TEXCOORD0; fixed4 color:COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };

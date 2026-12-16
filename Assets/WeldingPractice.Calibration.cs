@@ -38,7 +38,7 @@ public sealed partial class WeldingPractice
             outline[i] = Cube("Límite de mesa",Vector3.zero,Vector3.one,Mint).transform;
             outline[i].gameObject.SetActive(false);
         }
-        Hint("X   Buscar mesa     /     Mantén X para escanear",5);
+        Hint("X   Escanear sala     /     A   Medir mesa",5);
     }
 
     private void Hint(string message, float seconds=4)
@@ -88,6 +88,8 @@ public sealed partial class WeldingPractice
         ShowWorkshop(true);
         EndMeasurement();
         generation++;
+        restoringAnchor = false;
+        ReleaseAnchor(currentAnchor);
         currentAnchor = null;
         triedRestore = true;
         foreach (var item in GetComponentsInChildren<Renderer>())
@@ -123,6 +125,7 @@ public sealed partial class WeldingPractice
         go.transform.localPosition = TableCenter;
         scannedTop = AddTableCollider(go,null,default,Vector2.zero,size);
         virtualTop.enabled = false;
+        if (detected) BuildMrukTableSurface();
         PrepareTable();
         ShowOutline(size.x,size.y);
         roomInfo.text = $"{(detected ? "Mesa 3D" : "Mesa manual")}   {size.x*100:F0} x {size.y*100:F0} cm";
@@ -136,8 +139,8 @@ public sealed partial class WeldingPractice
             .TryGetFeatureValue(UnityEngine.XR.CommonUsages.primary2DAxis,out var stick))
         {
             float delta = Mathf.Min(.05f,Time.unscaledDeltaTime)*.55f;
-            if (Mathf.Abs(stick.x)>.3f) previewSize.x = Mathf.Clamp(previewSize.x+stick.x*delta,.6f,2.4f);
-            if (Mathf.Abs(stick.y)>.3f) previewSize.y = Mathf.Clamp(previewSize.y+stick.y*delta,.36f,1.4f);
+            if (Mathf.Abs(stick.x)>.3f) previewSize.x = Mathf.Clamp(previewSize.x+stick.x*delta,.9f,2.4f);
+            if (Mathf.Abs(stick.y)>.3f) previewSize.y = Mathf.Clamp(previewSize.y+stick.y*delta,.55f,1.4f);
         }
         var pose = EdgePose(marker.transform.position,previewForward,previewSize);
         var c = transform.InverseTransformPoint(pose.position);

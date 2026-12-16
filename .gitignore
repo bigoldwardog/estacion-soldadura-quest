@@ -10,7 +10,7 @@
 *.apk
 *.jks
 
-# Caché de compilación y preferencias locales generadas por Unity
+# CachÃƒÂ© de compilaciÃƒÂ³n y preferencias locales generadas por Unity
 /.utmp/
 /Assets/XR/Temp/
 /Assets/XR/Temp.meta
@@ -19,3 +19,13 @@
 /Assets/XR 1.meta
 /Assets/XR/Settings 1.meta
 /ProjectSettings/PackageManager.policy
+
+# Resultados de verificaciones locales
+/Tests/bin/
+/Tests/obj/
+/Verification/
+/Assets/Resources/BuildRevision.txt
+/Assets/Resources/BuildRevision.txt.meta
+/EvidenciaQuest/
+!/Tests/ScoreTests.csproj
+**/__pycache__/

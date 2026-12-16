@@ -12,8 +12,7 @@ public sealed partial class WeldingPractice
     private string Saved => scanMode ? "taller.scan" : "taller.normal";
     private ARPlaneManager planes;
     private ARAnchorManager anchors;
-    private ARCameraManager passthrough;
-    private ARMeshManager roomMesh;
+    private OVRPassthroughLayer passthrough;
     private InputAction place, scan, toggle, heightStick;
     private bool centered, adjusting;
     private float confirmUntil;
@@ -23,6 +22,7 @@ public sealed partial class WeldingPractice
     private float startup;
     private Material depth;
     private ARAnchor currentAnchor;
+    private bool anchorLost;
 
     private void SetupRoom()
     {
@@ -46,8 +46,9 @@ public sealed partial class WeldingPractice
         Cube("Estado sala", new Vector3(0,1.84f,1.19f), new Vector3(1.32f,.095f,.035f), new Color(.08f,.13f,.16f));
         session = new GameObject("Sesión XR").AddComponent<ARSession>();
         rig.gameObject.SetActive(false);
-        var offset = new GameObject("Altura de cámara");
+        var offset = new GameObject("TrackingSpace");
         offset.transform.SetParent(rig,false);
+        view.name = "CenterEyeAnchor";
         view.transform.SetParent(offset.transform,false);
         left.Object.transform.SetParent(offset.transform,false);
         right.Object.transform.SetParent(offset.transform,false);
@@ -55,23 +56,17 @@ public sealed partial class WeldingPractice
         origin.Camera = view;
         origin.CameraFloorOffsetObject = offset;
         origin.CameraYOffset = 0;
-        passthrough = view.gameObject.AddComponent<ARCameraManager>();
         anchors = rig.gameObject.AddComponent<ARAnchorManager>();
         planes = rig.gameObject.AddComponent<ARPlaneManager>();
         planes.requestedDetectionMode = PlaneDetectionMode.Horizontal | PlaneDetectionMode.Vertical;
         boxes = rig.gameObject.AddComponent<ARBoundingBoxManager>();
         boxes.enabled = false;
         planes.enabled = false;
-        var child = new GameObject("Malla de sala");
-        child.transform.SetParent(rig,false);
-        roomMesh = child.AddComponent<ARMeshManager>();
-        roomMesh.enabled = false;
-        var template = new GameObject("Oclusor");
-        template.SetActive(false);
-        roomMesh.meshPrefab = template.AddComponent<MeshFilter>();
         depth = new Material(Resources.Load<Shader>("RoomDepth"));
-        template.AddComponent<MeshRenderer>().sharedMaterial = depth;
         rig.gameObject.SetActive(true);
+        SetupMruk();
+        passthrough = view.gameObject.AddComponent<OVRPassthroughLayer>();
+        passthrough.overlayType = OVROverlay.OverlayType.Underlay;
         BuildCalibration();
         SetMixed(true);
     }
@@ -80,6 +75,7 @@ public sealed partial class WeldingPractice
     {
         if (!value) { EndMeasurement(); ClearSurface(); retryUntil = 0; }
         mixed = value;
+        OVRManager.instance.isInsightPassthroughEnabled = value;
         passthrough.enabled = value;
         view.backgroundColor = value ? Color.clear : new Color(.07f,.10f,.13f);
         foreach (Transform part in transform)
@@ -89,9 +85,7 @@ public sealed partial class WeldingPractice
             foreach (Transform part in transform)
                 if (part.name is "Mesa" or "Borde de seguridad" or "Pata" or "Refuerzo")
                     part.GetComponent<Renderer>().enabled = true;
-        if (seenPermission) roomMesh.enabled = value;
-        foreach (var mesh in roomMesh.meshes)
-            if (mesh) mesh.GetComponent<Renderer>().enabled = value;
+        foreach (var go in roomOccluders) if (go) go.SetActive(value);
         roomInfo.text = value ? "Mira al frente y pulsa A para centrar" : "VR   /   Stick derecho: volver a sala";
     }
 
@@ -110,6 +104,16 @@ public sealed partial class WeldingPractice
     private void RoomControls()
     {
         TickGuide();
+        TickAnchorRestore();
+        if (!currentAnchor) anchorLost = false;
+        bool lost = currentAnchor && currentAnchor.trackingState != TrackingState.Tracking;
+        if (lost != anchorLost)
+        {
+            anchorLost = lost;
+            if (lost) requireRelease = true;
+            Hint(lost ? "Ancla sin seguimiento. Espera o vuelve a colocar la mesa" :
+                "Seguimiento recuperado. Suelta el gatillo antes de continuar", 8);
+        }
         if (Pressed(toggle, UnityEngine.XR.XRNode.RightHand, UnityEngine.XR.CommonUsages.primary2DAxisClick, ref lastStick))
         {
             if (PhysicalTable)
@@ -132,14 +136,17 @@ public sealed partial class WeldingPractice
             if (!seenPermission && UnityEngine.Android.Permission.HasUserAuthorizedPermission(RoomPermission))
             {
                 seenPermission = true;
-                planes.enabled = boxes.enabled = roomMesh.enabled = true;
+                planes.enabled = boxes.enabled = true;
+                // MRUK supplies the occlusion mesh. AR Foundation remains the anchor provider.
+                LoadMrukRoom();
             }
 #endif
             Survey();
             if (manual && step == 0)
             {
-                if (!capturing && !pendingCapture && !PhysicalTable)
+                if (!capturing && !PhysicalTable)
                 {
+                    pendingCapture = false;
                     retryUntil = 0;
                     StartMeasurement(0);
                 }
@@ -188,7 +195,7 @@ public sealed partial class WeldingPractice
         float stick = heightStick.ReadValue<Vector2>().y;
         if (!scanMode && heightMode && !PhysicalTable && !manual && !findTable && free && Mathf.Abs(stick) > .45f)
         {
-            if (!adjusting) { generation++; currentAnchor = null; triedRestore = true; }
+            if (!adjusting) { generation++; ReleaseAnchor(currentAnchor); currentAnchor = null; triedRestore = true; }
             adjusting = true;
             float desiredY = Mathf.Clamp(TopY + stick * .25f * Time.unscaledDeltaTime,
                 view.transform.position.y - .87f, view.transform.position.y - .32f);
@@ -207,19 +214,13 @@ public sealed partial class WeldingPractice
             confirmUntil = 0;
             roomInfo.text = PhysicalTable ? "Mesa real   ·   Colisión activa" : scanMode ? "X   Buscar mesa" : "Clásico   ·   A para centrar";
         }
-        if (!PhysicalTable && mixed && currentAnchor && currentAnchor.trackingState == TrackingState.Tracking)
+        if (mixed && currentAnchor && currentAnchor.trackingState == TrackingState.Tracking)
         {
             var pose = currentAnchor.transform;
             if (Vector3.Distance(pose.position,WorldCenter) > .004f ||
                 Mathf.Abs(Mathf.DeltaAngle(pose.eulerAngles.y,transform.eulerAngles.y)) > .6f) Align(pose.position,pose.rotation);
         }
 
-        if (!scanMode && mixed && !triedRestore && anchors.subsystem != null && anchors.subsystem.running && Time.unscaledTime - startup > 2)
-        {
-            triedRestore = true;
-            if (System.Guid.TryParse(PlayerPrefs.GetString(Saved), out var guid))
-                Restore(new AnchorId(guid), generation);
-        }
         if (!manual && !findTable) return;
         if (!manual && !free)
         {
@@ -243,6 +244,8 @@ public sealed partial class WeldingPractice
 
         triedRestore = true;
         generation++;
+        restoringAnchor = false;
+        ReleaseAnchor(currentAnchor);
         currentAnchor = null;
         centered = true;
         if (!free) requireRelease = true;
@@ -283,45 +286,131 @@ public sealed partial class WeldingPractice
         Physics.SyncTransforms();
     }
 
-    private async void Restore(AnchorId id, int ticket)
+    private async void ForgetSavedAnchor(string key)
     {
+        string value = PlayerPrefs.GetString(key);
+        PlayerPrefs.DeleteKey(key);
+        PlayerPrefs.DeleteKey(key + ".w");
+        PlayerPrefs.DeleteKey(key + ".d");
+        PlayerPrefs.Save();
+        if (!anchors || anchors.subsystem == null || !anchors.subsystem.running ||
+            !System.Guid.TryParse(value, out var guid)) return;
+        try { await anchors.TryEraseAnchorAsync(new AnchorId(guid)); }
+        catch (System.Exception e) { if (this) Debug.LogWarning("[Ancla] Borrado: " + e.Message); }
+    }
+
+    private bool restoringAnchor;
+    private float restoreDeadline;
+
+    private void TickAnchorRestore()
+    {
+        if (!mixed || !headReady || triedRestore || !anchors || anchors.subsystem == null ||
+            !anchors.subsystem.running || (scanMode && !seenPermission)) return;
+        triedRestore = true;
+        if (System.Guid.TryParse(PlayerPrefs.GetString(Saved), out var guid))
+        {
+            restoringAnchor = true;
+            restoreDeadline = Time.unscaledTime + 10;
+            Hint("Recuperando la posición guardada…", 10);
+            Restore(new AnchorId(guid), generation, Saved);
+        }
+    }
+
+    private void ReleaseAnchor(ARAnchor anchor)
+    {
+        if (anchor && anchors) anchors.TryRemoveAnchor(anchor);
+    }
+
+    private async void Restore(AnchorId id, int ticket, string key)
+    {
+        ARAnchor loadedAnchor = null;
         try
         {
             var loaded = await anchors.TryLoadAnchorAsync(id);
-            if (!this || ticket != generation || !mixed || !loaded.status.IsSuccess()) return;
-            var t = loaded.value.transform;
-            if (loaded.value.trackingState != TrackingState.Tracking || torchHand != null || maskHand != null) return;
-            var relative = view.transform.InverseTransformPoint(t.position);
-            if (relative.z < .32f || relative.z > 1.15f || Mathf.Abs(relative.x) > .35f ||
-                relative.y > -.15f || relative.y < -.95f || left.HeldPlate != null || right.HeldPlate != null) return;
-            currentAnchor = loaded.value;
-            Align(t.position,t.rotation);
-            roomInfo.text = "Posición recuperada   ·   A para centrar";
-            Vector2 size = new(PlayerPrefs.GetFloat(Saved+".w"),PlayerPrefs.GetFloat(Saved+".d"));
-            if (scanMode && size.x >= .56f && size.y >= .31f) CreateMeasuredSurface(size);
+            loadedAnchor = loaded.value;
+            if (!this || ticket != generation || !mixed || !loaded.status.IsSuccess() || !loadedAnchor) return;
+            // A fresh anchor can be pending for a few frames while its space is localized.
+            while (loadedAnchor && loadedAnchor.trackingState != TrackingState.Tracking &&
+                   this && ticket == generation && Time.unscaledTime < restoreDeadline)
+                await System.Threading.Tasks.Task.Yield();
+            if (!this || ticket != generation || !loadedAnchor ||
+                loadedAnchor.trackingState != TrackingState.Tracking) return;
+            var t = loadedAnchor.transform;
+            if (Vector3.Distance(t.position, view.transform.position) > 3 ||
+                torchHand != null || maskHand != null || left.HeldPlate != null || right.HeldPlate != null) return;
+            ReleaseAnchor(currentAnchor);
+            currentAnchor = loadedAnchor;
+            loadedAnchor = null;
+            Align(t.position, t.rotation);
+            centered = true;
+            if (scanMode)
+            {
+                Vector2 size = new(PlayerPrefs.GetFloat(key + ".w"), PlayerPrefs.GetFloat(key + ".d"));
+                if (size.x < .9f || size.y < .55f)
+                {
+                    Hint("Posición recuperada. A para medir el tablero", 8);
+                    return;
+                }
+                CreateMeasuredSurface(size);
+                pendingCapture = false;
+                retryUntil = 0;
+            }
+            roomInfo.text = "Ancla recuperada · verifica la posición antes de usar";
+            Hint(roomInfo.text, 8);
         }
-        catch (System.Exception e) { Debug.LogWarning(e.Message); }
+        catch (System.Exception e) { if (this) Debug.LogWarning("[Ancla] " + e.Message); }
+        finally
+        {
+            if (this)
+            {
+                ReleaseAnchor(loadedAnchor);
+                if (ticket == generation)
+                {
+                    restoringAnchor = false;
+                    if (!currentAnchor && scanMode && step == 0)
+                        Hint("No se recuperó el ancla. X escanea / A mide una mesa", 12);
+                }
+            }
+        }
     }
 
     private async void Save(int ticket)
     {
+        ARAnchor created = null;
+        string key = Saved;
         try
         {
-            var result = await anchors.TryAddAnchorAsync(new Pose(WorldCenter,transform.rotation));
-            if (!this || ticket != generation || !result.status.IsSuccess()) return;
-            var saved = await anchors.TrySaveAnchorAsync(result.value);
-            if (!this || !saved.status.IsSuccess()) return;
-            if (ticket != generation) { await anchors.TryEraseAnchorAsync(saved.value); return; }
-            string old = PlayerPrefs.GetString(Saved);
-            currentAnchor = result.value;
-            PlayerPrefs.SetString(Saved,saved.value.guid.ToString());
-            PlayerPrefs.SetFloat(Saved+".w",measured ? measuredSize.x : 0);
-            PlayerPrefs.SetFloat(Saved+".d",measured ? measuredSize.y : 0);
+            var result = await anchors.TryAddAnchorAsync(new Pose(WorldCenter, transform.rotation));
+            created = result.value;
+            if (!this || ticket != generation || !result.status.IsSuccess() || !created) return;
+            var saved = await anchors.TrySaveAnchorAsync(created);
+            if (!this) return;
+            if (!saved.status.IsSuccess())
+            {
+                Hint("Posición local activa. Quest no pudo guardar el ancla", 8);
+                return;
+            }
+            if (ticket != generation || !mixed)
+            {
+                await anchors.TryEraseAnchorAsync(saved.value);
+                return;
+            }
+            string old = PlayerPrefs.GetString(key);
+            ReleaseAnchor(currentAnchor);
+            currentAnchor = created;
+            created = null;
+            PlayerPrefs.SetString(key, saved.value.guid.ToString());
+            PlayerPrefs.SetFloat(key + ".w", measuredSize.x);
+            PlayerPrefs.SetFloat(key + ".d", measuredSize.y);
             PlayerPrefs.Save();
-            if (!PhysicalTable && Time.unscaledTime >= confirmUntil) roomInfo.text = "Posición guardada   ·   A para centrar";
-            if (System.Guid.TryParse(old,out var previous) && previous != saved.value.guid)
+            Hint("Ancla guardada. Verifica su recuperación al reabrir", 6);
+            if (System.Guid.TryParse(old, out var previous) && previous != saved.value.guid)
                 await anchors.TryEraseAnchorAsync(new AnchorId(previous));
         }
-        catch (System.Exception e) { Debug.LogWarning(e.Message); }
+        catch (System.Exception e)
+        {
+            if (this) { Debug.LogWarning("[Ancla] " + e.Message); Hint("No se guardó el ancla. La mesa sigue en esta sesión", 8); }
+        }
+        finally { if (this) ReleaseAnchor(created); }
     }
 }
