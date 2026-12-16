@@ -31,7 +31,7 @@ La evaluación técnica se mantiene porque C2 de E4 la exige. Las infracciones p
 1. Instalar el APK y abrir en Quest 3, sin Link. Registrar versión y frecuencia efectiva.
 2. Denegar acceso espacial. Comprobar que A permite colocar manualmente sin bloquear la aplicación.
 3. En una sala sin configurar, permitir acceso y pulsar X. Guardar la sala y escoger o medir una mesa.
-4. Completar colocación, cerrar la app y reabrir en la misma sala. Confirmar recuperación del ancla y colisión. Repetir mirando inicialmente hacia otra dirección, estando a menos de 3 m del ancla.
+4. Completar colocación, esperar la confirmación de ancla guardada, cerrar la app y reabrir en la misma sala. Confirmar recuperación del ancla y colisión. Repetir mirando inicialmente hacia otra dirección, estando a menos de 3 m del ancla.
 5. Cambiar a otra sala. Si la posición no se localiza, usar la alternativa y guardar una nueva.
 6. Poner una superficie escaneada delante de un objeto virtual. Revisar ambos ojos y aberturas.
 7. Intentar un arco sin máscara. Equiparla y terminar: debe rechazarse. Reiniciar, repetir protegido y comprobar las métricas.
@@ -44,4 +44,4 @@ La evaluación técnica se mantiene porque C2 de E4 la exige. Las infracciones p
 
 El detalle y la captura están en [Docs/Verificacion](Docs/Verificacion/README.md). Las pruebas independientes pasaron 19 comprobaciones. Unity compiló los scripts y ejecutó las pruebas de escena y colisión. La geometría del ensayo quedó por debajo del presupuesto de 200.000 triángulos de mallas, sin incluir la sala real.
 
-El APK y su manifiesto se comprobarán además de estas pruebas. Instalarlo y medirlo en Quest sigue siendo un paso físico pendiente.
+El [APK final](Entrega/README.md) compiló correctamente desde `632b8cc950a8`. Se verificaron la integridad ZIP, ARM64, versión 0.4.1 (401), mínimo API 32, objetivo API 34 y los permisos de escena y anclas, con passthrough requerido. Instalarlo y medirlo en Quest sigue siendo un paso físico pendiente.

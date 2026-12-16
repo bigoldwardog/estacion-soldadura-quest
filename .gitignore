@@ -29,3 +29,5 @@
 /EvidenciaQuest/
 !/Tests/ScoreTests.csproj
 **/__pycache__/
+
+!/Entrega/SoldaduraQuest-E4.apk

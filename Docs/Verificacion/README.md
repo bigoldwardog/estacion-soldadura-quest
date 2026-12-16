@@ -17,3 +17,7 @@ La primera ejecución del comprobador encontró una excepción del índice Unity
 ![Vista de escritorio generada durante la prueba](escritorio.png)
 
 La captura muestra el taller en PC. No prueba el renderizado estéreo, el passthrough, la persistencia, la oclusión ni los FPS en Quest.
+
+## Compilación Android final
+
+APK generado correctamente desde `632b8cc950a8` con Unity 6000.3.30f1. Integridad ZIP y manifiesto comprobados: ARM64, versión 0.4.1 (401), API mínima 32 y objetivo 34, permisos espaciales y passthrough requerido. Incluye las bibliotecas nativas de MRUK y Meta XR. Archivo e instrucciones en [Entrega](../../Entrega/README.md). Las pruebas Play anteriores corresponden a `d9d934d`; las correcciones posteriores de localización de anclas y origen de seguimiento están incluidas en esta compilación Android, pendientes de ejecución con visor.

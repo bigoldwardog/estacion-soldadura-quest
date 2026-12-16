@@ -73,3 +73,7 @@ MRUK usa la malla global para escribir profundidad. Si no hay malla, usa volúme
 Se generan archivos en `Android/data/cl.taller.soldadurae4/files/Evidencia/`. Los CSV incluyen un segundo por ventana, frecuencia efectiva, calentamiento, FPS y tiempos de cuadro. Cada placa terminada genera un JSON con métricas y veredicto. `Tools/Recoger-Evidencia.ps1` copia estos archivos con ADB. `Tools/resumir_fps.py` resume las ventanas por fase, excluyendo los primeros cinco segundos.
 
 Consulta [REQUISITOS-E4.md](REQUISITOS-E4.md) para la correspondencia entre código, pruebas y rúbrica. Los FPS sostenidos, la legibilidad en sala, la oclusión y la persistencia entre sesiones deben comprobarse con el casco.
+
+### APK de entrega
+
+[Descargar e instalar la versión 0.4.1](Entrega/README.md). Compilación Android verificada; pruebas físicas con Quest pendientes.
