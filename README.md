@@ -77,3 +77,48 @@ Consulta [REQUISITOS-E4.md](REQUISITOS-E4.md) para la correspondencia entre cód
 ### APK de entrega
 
 [Descargar e instalar la versión 0.4.1](Entrega/README.md). Compilación Android verificada; pruebas físicas con Quest pendientes.
+
+## Instalación y primeras pruebas en el instituto, paso a paso
+
+**Primero instala el APK y prueba que puedas agarrar y completar una placa. Después revisa la realidad mixta y las anclas.** No necesitas abrir Unity para instalarlo.
+
+1. **Descarga el [APK de entrega](https://raw.githubusercontent.com/bigoldwardog/estacion-soldadura-quest/codex/e4-rubrica-completa/Entrega/SoldaduraQuest-E4.apk)** en el PC del instituto.
+
+2. **Conecta el Quest por USB con un cable de datos.** El visor necesita tener activado el **modo desarrollador**. Si ya lo usaban para probar proyectos, posiblemente está listo. Ponte el casco y acepta **Permitir depuración USB**. Puedes marcar «Permitir siempre desde este ordenador». [Instrucciones oficiales de Meta](https://developers.meta.com/vr/documentation/native/android/mobile-device-setup/).
+
+3. **Instala el APK con ADB.** Abre PowerShell en una carpeta que tenga `adb.exe` —Unity lo incluye dentro de `AndroidPlayer\SDK\platform-tools`— y ejecuta:
+
+   ```powershell
+   .\adb.exe devices
+   ```
+
+   Debe aparecer el visor con estado `device`. Si dice `unauthorized`, falta aceptar la autorización dentro del casco. [Referencia de ADB de Meta](https://developers.meta.com/vr/documentation/native/android/ts-adb/).
+
+4. **Ejecuta la instalación**, sustituyendo la ruta por donde descargaste el archivo:
+
+   ```powershell
+   .\adb.exe install -r "C:\ruta\SoldaduraQuest-E4.apk"
+   ```
+
+   Espera a que aparezca **`Success`**. Si hay un error, guarda el mensaje completo.
+
+5. **Abre la aplicación directamente en el visor**, sin Quest Link. Puedes buscar **Soldadura XR E4** entre las aplicaciones de fuentes desconocidas o abrirla desde el PC con:
+
+   ```powershell
+   .\adb.exe shell monkey -p cl.taller.soldadurae4 -c android.intent.category.LAUNCHER 1
+   ```
+
+Luego prueba en este orden:
+
+| Paso | Qué hacer | Qué debería ocurrir |
+|---|---|---|
+| **1. Arranque básico** | Pulsa **A del mando derecho** para modo clásico. Mira alrededor y mueve ambos mandos. | Cámara y manos responden, texto legible y escena estable. A vuelve a centrar el taller. |
+| **2. Agarre y colisiones** | Acerca el mando a la pistola y mantén **grip**, el botón lateral. Agarra también una placa y suéltala sobre la mesa. | Puedes sujetarlas y los objetos se apoyan en el tablero. |
+| **3. Precaución principal** | Intenta activar la pistola con el **gatillo**, sin máscara. Luego toma la máscara con grip y llévala al rostro. | Se registra la infracción. Ponerte la máscara después no debe borrar esa falta. |
+| **4. Reinicio y práctica** | Mantén **B + Y durante 1,5 segundos**. Con máscara puesta, recorre una ranura manteniendo el gatillo. | Se limpia la práctica y al completar aparece un resultado con métricas. Aprobar depende de esas métricas. |
+| **5. Realidad mixta** | Cierra y abre la aplicación. Esta vez pulsa **X del mando izquierdo** para modo libre y concede acceso espacial. | Ves la sala real. Si hace falta configurar la sala, pulsa X y sigue el asistente, incluyendo la mesa. |
+| **6. Colocación** | Mira hacia la mesa. Si no la detecta, pulsa **A** y sigue la guía manual. | La estación queda sobre el tablero. En colocación manual, la palanca izquierda ajusta dimensiones y A confirma. |
+| **7. Persistencia** | Espera la confirmación de **ancla guardada**, cierra y vuelve a abrir en modo libre, cerca de la mesa. | La estación recupera su ubicación. Si solo informa colocación local, todavía no está comprobado el guardado persistente. |
+| **8. Oclusión** | Observa un objeto virtual detrás de una superficie real escaneada, desde distintas posiciones. | La superficie real lo oculta correctamente. Esto no garantiza oclusión de manos o personas. |
+
+**Si falla un paso, anota cuál y graba lo que ves antes de cambiar ajustes.** Prioriza arranque, seguimiento y agarre: si eso funciona, continúa con sala y anclas. Deja la medición de **72 FPS sostenidos** para después de confirmar el recorrido completo; esta versión todavía no tiene esa validación en Quest.
